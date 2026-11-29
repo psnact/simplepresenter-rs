@@ -561,10 +561,16 @@ pub fn css(cfg: &OverlayConfig, portrait: bool) -> String {
             cfg.border_padding[0]
         );
     }
+    // Group text + reference in a shrink-wrapped column placed by the text's
+    // own alignment, so the reference starts where the text starts (and never
+    // floats at the screen edge).
+    let box_align = match cfg.text.align {
+        HAlign::Left => "flex-start",
+        HAlign::Center => "center",
+        HAlign::Right => "flex-end",
+    };
+    s += &format!("#box{{align-items:{box_align};}}\n");
     s += &text_css("#text", &cfg.text, cfg.opacity, cfg.line_spacing);
-    // As in the original: the text element spans the full box width so the
-    // reference stays attached to it instead of floating at the screen edge.
-    s += "#text{align-self:stretch;width:100%;box-sizing:border-box;}\n";
     s += &text_css("#ref", &cfg.reference, cfg.opacity, 1.0);
     s += match cfg.reference_pos {
         RefPos::Above => format!(

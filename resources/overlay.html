@@ -8,6 +8,7 @@
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
 #wrap { position: absolute; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; }
 #box { display: flex; flex-direction: column; }
+#inner { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
 #box.hidden, .hidden { display: none !important; }
 .bracket-text { font-style: italic; }
 .media { position: absolute; object-fit: contain; transition: all 0.35s ease; }
@@ -17,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 <link rel="stylesheet" href="/overlay.css__PORTRAIT__" id="cfg">
 </head>
 <body>
-<div id="wrap"><div id="box" class="hidden"><div id="text"></div><div id="ref"></div></div></div>
+<div id="wrap"><div id="box" class="hidden"><div id="inner"><div id="text"></div><div id="ref"></div></div></div></div>
 <video id="video" class="media card hidden" playsinline muted></video>
 <img id="img" class="media card hidden" alt="">
 <script>
