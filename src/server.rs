@@ -562,6 +562,9 @@ pub fn css(cfg: &OverlayConfig, portrait: bool) -> String {
         );
     }
     s += &text_css("#text", &cfg.text, cfg.opacity, cfg.line_spacing);
+    // As in the original: the text element spans the full box width so the
+    // reference stays attached to it instead of floating at the screen edge.
+    s += "#text{align-self:stretch;width:100%;box-sizing:border-box;}\n";
     s += &text_css("#ref", &cfg.reference, cfg.opacity, 1.0);
     s += match cfg.reference_pos {
         RefPos::Above => format!(
