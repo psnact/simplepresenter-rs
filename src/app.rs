@@ -2504,6 +2504,7 @@ impl App {
         let list_h = ui.available_height() - button_row_height(ui);
         let mut activate = None;
         let mut select = None;
+        let mut drop_to = None;
         list_box(ui, "playlist", list_h, |ui| {
             for (i, it) in self.playlist.items.iter().enumerate() {
                 if !playlist_filter_matches(filter, it) {
@@ -2517,9 +2518,37 @@ impl App {
                     + ui.spacing().button_padding.y * 2.0)
                     .max(22.0);
                 let (rect, resp) =
-                    ui.allocate_exact_size(egui::vec2(width, row_h), egui::Sense::click());
+                    ui.allocate_exact_size(egui::vec2(width, row_h), egui::Sense::click_and_drag());
+                if resp.drag_started() {
+                    resp.dnd_set_drag_payload(i);
+                }
+                // Drag a playlist row onto another row: the top half inserts
+                // before it, the bottom half inserts after it.
+                let drop_before = resp.dnd_hover_payload::<usize>().and_then(|src| {
+                    if *src == i {
+                        None
+                    } else {
+                        let pos = ui.input(|inp| inp.pointer.hover_pos())?;
+                        Some(pos.y < rect.center().y)
+                    }
+                });
+                if let Some(before) = drop_before {
+                    let y = if before { rect.top() } else { rect.bottom() };
+                    ui.painter().hline(
+                        rect.left()..=rect.right(),
+                        y,
+                        egui::Stroke::new(2.0, ui.visuals().selection.bg_fill),
+                    );
+                }
+                if let Some(src) = resp.dnd_release_payload::<usize>()
+                    && let Some(before) = drop_before
+                {
+                    drop_to = Some((*src, i, before));
+                }
                 let visuals = ui.visuals().clone();
-                let bg = if selected {
+                let bg = if resp.dragged() {
+                    Some(visuals.widgets.hovered.weak_bg_fill)
+                } else if selected {
                     Some(visuals.selection.bg_fill)
                 } else if resp.hovered() {
                     Some(visuals.widgets.hovered.weak_bg_fill)
@@ -2569,6 +2598,15 @@ impl App {
         });
         if let Some(i) = select {
             self.playlist_sel = Some(i);
+        }
+        if let Some((from, i, before)) = drop_to {
+            let insert = if before { i } else { i + 1 };
+            let to = if insert > from { insert - 1 } else { insert };
+            if to != from && to < self.playlist.items.len() {
+                self.playlist.move_item(from, to);
+                self.playlist_sel = Some(to);
+                self.playlist_dirty = true;
+            }
         }
         if let Some(i) = activate {
             self.activate_item(i);
@@ -2968,6 +3006,53 @@ impl App {
             self.projector_monitor = None;
             self.projector_fs_pending = false;
             self.projector_geom_frames = 0;
+        }
+    }
+
+    /// Files dropped anywhere on the window are imported into the media
+    /// library's currently selected folder, like Add Media.
+    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        let picked: Vec<PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .filter(|p| !p.as_os_str().is_empty())
+                .collect()
+        });
+        if picked.is_empty() {
+            return;
+        }
+        let folders = Self::media_folders();
+        let dir = self.media_folder_dir(&folders);
+        let _ = std::fs::create_dir_all(&dir);
+        let mut added = 0usize;
+        let mut rejected = false;
+        for f in picked {
+            if media::kind_of(&f).is_none() {
+                rejected = true;
+                continue;
+            }
+            if f.parent() == Some(dir.as_path()) {
+                self.media_sel = Some(f);
+                added += 1;
+                continue;
+            }
+            let Some(dest) = unique_path(&dir, &f) else {
+                continue;
+            };
+            if let Err(e) = std::fs::copy(&f, &dest) {
+                self.status = format!("Could not add {}: {e}", f.display());
+                continue;
+            }
+            self.media_sel = Some(dest);
+            added += 1;
+        }
+        if added > 0 {
+            self.tab = Tab::Media;
+            self.status = format!("Added {added} media file(s) to the library");
+        } else if rejected {
+            self.status = "Dropped file type is not a supported media file".to_string();
         }
     }
 
@@ -3802,6 +3887,7 @@ fn fill_text(ui: &mut Ui, text: &mut String, hint: &str) -> (egui::Response, boo
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.shortcuts(ctx);
+        self.handle_dropped_files(ctx);
         self.media.tick(ctx);
         self.poll_deck(ctx);
         self.autosave(ctx);
