@@ -397,6 +397,12 @@ pub fn obs_text(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) {
             f.row("Line Spacing:", |ui| {
                 spacing_percent(ui, &mut cfg.line_spacing, 50, 200)
             });
+            f.row("Top Padding:", |ui| {
+                ui.add(egui::Slider::new(&mut cfg.text.padding_top, 0.0..=400.0).suffix(" px"))
+            });
+            f.row("Side Padding:", |ui| {
+                ui.add(egui::Slider::new(&mut cfg.text.padding_side, 0.0..=400.0).suffix(" px"))
+            });
         });
     });
     shadow(ui, &mut cfg.text, id);
@@ -412,6 +418,14 @@ pub fn obs_reference(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) 
             font_row(f, &mut cfg.reference, families, id, "Font:");
             size_row(f, "Font Size:", &mut cfg.reference.size);
             f.row("Text Color:", |ui| color(ui, &mut cfg.reference.color));
+            f.row("Top Padding:", |ui| {
+                ui.add(egui::Slider::new(&mut cfg.reference.padding_top, 0.0..=400.0).suffix(" px"))
+            });
+            f.row("Side Padding:", |ui| {
+                ui.add(
+                    egui::Slider::new(&mut cfg.reference.padding_side, 0.0..=400.0).suffix(" px"),
+                )
+            });
         });
     });
     shadow(ui, &mut cfg.reference, id);

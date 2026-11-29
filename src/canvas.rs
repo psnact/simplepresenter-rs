@@ -118,7 +118,7 @@ fn job(
         let mut job = LayoutJob::default();
         let mut run = String::new();
         let mut bracket = false;
-        let mut flush = |job: &mut LayoutJob, run: &mut String, bracket: bool| {
+        let flush = |job: &mut LayoutJob, run: &mut String, bracket: bool| {
             if !run.is_empty() {
                 job.append(run, 0.0, format(bracket || st.italic));
                 run.clear();
@@ -202,52 +202,55 @@ fn paint_block(
         } else {
             None
         };
+        // The box's horizontal span: the longest line when a fixed width is set,
+        // otherwise the whole text area, as in the original.
+        let span = |rows_rect: (f32, f32)| -> (f32, f32) {
+            if let Some(w) = fixed_w {
+                if right > left {
+                    let c = (rows_rect.0 + rows_rect.1) / 2.0;
+                    return (c - w / 2.0, c + w / 2.0);
+                }
+            }
+            match st.align {
+                HAlign::Left => (0.0, area_w),
+                HAlign::Center => (-area_w / 2.0, area_w / 2.0),
+                HAlign::Right => (-area_w, 0.0),
+            }
+        };
+        let fill = |x0: f32, x1: f32, top: f32, bottom: f32| {
+            let r = Rect::from_min_max(Pos2::new(x0, top), Pos2::new(x1, bottom));
+            p.rect_filled(
+                r.translate(pos.to_vec2()).expand2(pad),
+                radius,
+                st.highlight_color.scaled(opacity),
+            );
+        };
         // The reference and 100% line spacing get one box around the whole block, like the
-        // original; wider spacing gets a fixed-height box per line so gaps open between them.
+        // original; wider spacing gets one box per paragraph so gaps open between them.
         if hug || b.spacing <= 1.01 {
             if right > left && bottom > top {
-                let (x0, x1) = if let Some(w) = fixed_w {
-                    let c = (left + right) / 2.0;
-                    (c - w / 2.0, c + w / 2.0)
-                } else {
-                    (left, right)
-                };
-                let r = Rect::from_min_max(Pos2::new(x0, top), Pos2::new(x1, bottom));
-                p.rect_filled(
-                    r.translate(pos.to_vec2()).expand2(pad),
-                    radius,
-                    st.highlight_color.scaled(opacity),
-                );
+                let (x0, x1) = span((left, right));
+                fill(x0, x1, top, bottom);
             }
         } else {
-            // Like the original: boxes keep a fixed height, so extra line spacing opens gaps
-            // between them instead of stretching them.
-            let fixed_h = (st.size * scale).max(1.0) * 1.2;
-            for row in rows {
-                if row.glyphs.is_empty() {
+            // A paragraph ends at a row ending with a newline (or at the last row).
+            let mut para_top = f32::INFINITY;
+            let mut para_bottom = f32::NEG_INFINITY;
+            for (i, row) in rows.iter().enumerate() {
+                let r0 = row.rect();
+                if !r0.is_positive() {
                     continue;
                 }
-                let r0 = row.rect();
-                let h = fixed_h.min(r0.height());
-                let y0 = r0.top();
-                let (x0, x1) = if let Some(w) = fixed_w {
-                    if right > left {
-                        let c = (left + right) / 2.0;
-                        (c - w / 2.0, c + w / 2.0)
-                    } else {
-                        (r0.left(), r0.right())
+                para_top = para_top.min(r0.top());
+                para_bottom = para_bottom.max(r0.bottom());
+                if row.ends_with_newline || i + 1 == rows.len() {
+                    if para_top < para_bottom {
+                        let (x0, x1) = span((left, right));
+                        fill(x0, x1, para_top, para_bottom);
                     }
-                } else if st.highlight_uniform && right > left {
-                    (left, right)
-                } else {
-                    (r0.left(), r0.right())
-                };
-                let r = Rect::from_min_max(Pos2::new(x0, y0), Pos2::new(x1, y0 + h));
-                p.rect_filled(
-                    r.translate(pos.to_vec2()).expand2(pad),
-                    radius,
-                    st.highlight_color.scaled(opacity),
-                );
+                    para_top = f32::INFINITY;
+                    para_bottom = f32::NEG_INFINITY;
+                }
             }
         }
     }

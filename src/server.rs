@@ -525,7 +525,7 @@ fn text_css(sel: &str, t: &TextStyle, opacity: f32, line_spacing: f32) -> String
         String::new()
     };
     format!(
-        "{sel}{{font-family:'{}',sans-serif;font-size:{}px;font-weight:{};color:{};text-shadow:{};text-transform:{};text-align:{align};align-self:{self_align};line-height:{};font-style:{};text-decoration:{};{bg}white-space:pre-wrap;}}\n",
+        "{sel}{{font-family:'{}',sans-serif;font-size:{}px;font-weight:{};color:{};text-shadow:{};text-transform:{};text-align:{align};align-self:{self_align};line-height:{};font-style:{};text-decoration:{};{bg}white-space:pre-wrap;padding-top:{pad_top}px;padding-left:{pad_side}px;padding-right:{pad_side}px;}}\n",
         t.family.replace('\'', ""),
         t.size,
         if t.bold { "bold" } else { "normal" },
@@ -539,6 +539,8 @@ fn text_css(sel: &str, t: &TextStyle, opacity: f32, line_spacing: f32) -> String
         1.2 * line_spacing.max(0.5),
         if t.italic { "italic" } else { "normal" },
         if t.underline { "underline" } else { "none" },
+        pad_top = t.padding_top.max(0.0),
+        pad_side = t.padding_side.max(0.0),
     )
 }
 
