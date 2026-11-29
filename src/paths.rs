@@ -43,6 +43,10 @@ pub fn media_dir() -> PathBuf {
     sub("media")
 }
 
+pub fn backgrounds_dir() -> PathBuf {
+    sub("backgrounds")
+}
+
 fn sub(name: &str) -> PathBuf {
     let p = data_dir().join(name);
     let _ = std::fs::create_dir_all(&p);

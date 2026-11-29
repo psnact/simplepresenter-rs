@@ -461,6 +461,40 @@ pub fn obs_reference(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) 
     });
 }
 
+/// Copy a picked background file into the app's backgrounds folder, so the
+/// stored path survives the original file being moved or deleted.
+fn adopt_background(src: &std::path::Path) -> Option<String> {
+    let dir = crate::paths::backgrounds_dir();
+    if src.parent() == Some(dir.as_path()) {
+        return Some(src.to_string_lossy().into_owned());
+    }
+    let mut dest = dir.join(src.file_name()?);
+    if dest.exists() {
+        let stem = src.file_stem()?.to_string_lossy();
+        let ext = src
+            .extension()
+            .map(|e| format!(".{}", e.to_string_lossy()))
+            .unwrap_or_default();
+        dest = (1..100_000u32)
+            .map(|n| dir.join(format!("{stem}_{n}{ext}")))
+            .find(|p| !p.exists())?;
+    }
+    std::fs::copy(src, &dest).ok()?;
+    Some(dest.to_string_lossy().into_owned())
+}
+
+/// Whether a stored background path points into the app's backgrounds folder.
+fn is_managed_background(path: &str) -> bool {
+    !path.is_empty() && std::path::Path::new(path).starts_with(crate::paths::backgrounds_dir())
+}
+
+/// Delete a background file if it lives in the app's backgrounds folder.
+fn release_managed_background(path: &str) {
+    if is_managed_background(path) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 /// One background section on the Backgrounds tab (Solid Color / Image / Video, as in the original).
 pub fn background(ui: &mut Ui, title: &str, bg: &mut Background, id: &str, enabled: bool) {
     if bg.kind == BackgroundKind::None {
@@ -469,6 +503,7 @@ pub fn background(ui: &mut Ui, title: &str, bg: &mut Background, id: &str, enabl
     ui.add_enabled_ui(enabled, |ui| {
         group(ui, title, |ui| {
             form(ui, id, |f| {
+                let prev_kind = bg.kind;
                 f.row("Background Type:", |ui| {
                     combo(
                         ui,
@@ -482,6 +517,19 @@ pub fn background(ui: &mut Ui, title: &str, bg: &mut Background, id: &str, enabl
                     )
                 });
                 let kind = bg.kind;
+                if kind != prev_kind {
+                    // A managed copy whose kind is no longer selected can never
+                    // be reached again — free it so it doesn't take space.
+                    for (k, path) in [
+                        (BackgroundKind::Image, &mut bg.image),
+                        (BackgroundKind::Video, &mut bg.video),
+                    ] {
+                        if kind != k && is_managed_background(path) {
+                            release_managed_background(path);
+                            path.clear();
+                        }
+                    }
+                }
                 f.row("Background Color:", |ui| {
                     ui.add_enabled_ui(kind == BackgroundKind::Color, |ui| color(ui, &mut bg.color))
                 });
@@ -501,6 +549,7 @@ pub fn background(ui: &mut Ui, title: &str, bg: &mut Background, id: &str, enabl
                         |ui| {
                             ui.add_enabled_ui(on, |ui| {
                                 let path = if is_img { &mut bg.image } else { &mut bg.video };
+                                let before = path.clone();
                                 ui.add(egui::TextEdit::singleline(path).desired_width(220.0));
                                 if ui.button("Browse...").clicked() {
                                     let exts: &[&str] = if is_img {
@@ -512,8 +561,17 @@ pub fn background(ui: &mut Ui, title: &str, bg: &mut Background, id: &str, enabl
                                         .add_filter(if is_img { "Images" } else { "Videos" }, exts)
                                         .pick_file()
                                     {
-                                        *path = p.to_string_lossy().into_owned();
+                                        if let Some(dest) = adopt_background(&p) {
+                                            *path = dest;
+                                        } else {
+                                            *path = p.to_string_lossy().into_owned();
+                                        }
                                     }
+                                }
+                                // The background changed — free the previous
+                                // managed copy so it doesn't take space.
+                                if *path != before {
+                                    release_managed_background(&before);
                                 }
                                 if !is_img {
                                     ui.checkbox(&mut bg.looping, "Loop video");
@@ -530,6 +588,24 @@ pub fn background(ui: &mut Ui, title: &str, bg: &mut Background, id: &str, enabl
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn background_copy_and_release() {
+        let dir = crate::paths::backgrounds_dir();
+        let src = std::env::temp_dir().join("sp-bg-test.png");
+        std::fs::write(&src, b"x").unwrap();
+
+        let stored = adopt_background(&src).unwrap();
+        assert!(is_managed_background(&stored));
+        assert!(std::path::Path::new(&stored).is_file());
+
+        release_managed_background(&stored);
+        assert!(!std::path::Path::new(&stored).exists());
+        // Never delete paths outside our folder.
+        release_managed_background(src.to_str().unwrap());
+        assert!(src.is_file());
+        let _ = std::fs::remove_file(&src);
+    }
 
     #[test]
     fn song_border_needs_full_line_spacing() {
