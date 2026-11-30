@@ -69,7 +69,7 @@ pub struct TextStyle {
     pub align: HAlign,
     pub italic: bool,
     pub underline: bool,
-    /// Extra padding above the text in the OBS overlay (px at the overlay's
+    /// Extra padding above and below the text in the OBS overlay (px at the overlay's
     /// resolution). Projector rendering ignores it.
     pub padding_top: f32,
     /// Extra padding left and right of the text in the OBS overlay.

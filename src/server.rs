@@ -525,7 +525,7 @@ fn text_css(sel: &str, t: &TextStyle, opacity: f32, line_spacing: f32) -> String
         String::new()
     };
     format!(
-        "{sel}{{font-family:'{}',sans-serif;font-size:{}px;font-weight:{};color:{};text-shadow:{};text-transform:{};text-align:{align};align-self:{self_align};line-height:{};font-style:{};text-decoration:{};{bg}white-space:pre-wrap;padding-top:{pad_top}px;padding-left:{pad_side}px;padding-right:{pad_side}px;}}\n",
+        "{sel}{{font-family:'{}',sans-serif;font-size:{}px;font-weight:{};color:{};text-shadow:{};text-transform:{};text-align:{align};align-self:{self_align};line-height:{};font-style:{};text-decoration:{};{bg}white-space:pre-wrap;padding:{pad_top}px {pad_side}px;}}\n",
         t.family.replace('\'', ""),
         t.size,
         if t.bold { "bold" } else { "normal" },
