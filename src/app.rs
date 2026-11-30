@@ -99,6 +99,9 @@ pub struct App {
     playlist_path: Option<PathBuf>,
     playlist_sel: Option<usize>,
     playlist_dirty: bool,
+    /// The playlist panel's last painted rect — where dropped files go
+    /// straight into the playlist instead of only the media library.
+    playlist_rect: Option<egui::Rect>,
     tab: Tab,
     side_tab: SideTab,
     content: Content,
@@ -191,6 +194,7 @@ impl App {
             playlist_path: None,
             playlist_sel: None,
             playlist_dirty: false,
+            playlist_rect: None,
             tab: Tab::Bible,
             side_tab: SideTab::History,
             content: Content::Empty,
@@ -2078,9 +2082,14 @@ impl App {
                             self.media_sel.as_ref() == Some(f),
                             name.as_str(),
                         )
+                        .sense(egui::Sense::click_and_drag())
                         .truncate()
                         .min_size(egui::vec2(ui.available_width(), 0.0));
                         let r = ui.add(b);
+                        // Drag a library file onto the playlist to add it.
+                        if r.drag_started() {
+                            r.dnd_set_drag_payload(f.clone());
+                        }
                         if r.clicked() {
                             self.media_sel = Some(f.clone());
                         }
@@ -2505,97 +2514,121 @@ impl App {
         let mut activate = None;
         let mut select = None;
         let mut drop_to = None;
-        list_box(ui, "playlist", list_h, |ui| {
-            for (i, it) in self.playlist.items.iter().enumerate() {
-                if !playlist_filter_matches(filter, it) {
-                    continue;
-                }
-                let title = it.display_title();
-                let video = media_item_is_video(it);
-                let selected = self.playlist_sel == Some(i);
-                let width = ui.available_width();
-                let row_h = (ui.text_style_height(&egui::TextStyle::Body)
-                    + ui.spacing().button_padding.y * 2.0)
-                    .max(22.0);
-                let (rect, resp) =
-                    ui.allocate_exact_size(egui::vec2(width, row_h), egui::Sense::click_and_drag());
-                if resp.drag_started() {
-                    resp.dnd_set_drag_payload(i);
-                }
-                // Drag a playlist row onto another row: the top half inserts
-                // before it, the bottom half inserts after it.
-                let drop_before = resp.dnd_hover_payload::<usize>().and_then(|src| {
-                    if *src == i {
-                        None
-                    } else {
-                        let pos = ui.input(|inp| inp.pointer.hover_pos())?;
-                        Some(pos.y < rect.center().y)
+        let mut drop_media = None;
+        let (list_resp, append_media) = ui.dnd_drop_zone::<PathBuf, _>(egui::Frame::new(), |ui| {
+            list_box(ui, "playlist", list_h, |ui| {
+                for (i, it) in self.playlist.items.iter().enumerate() {
+                    if !playlist_filter_matches(filter, it) {
+                        continue;
                     }
-                });
-                if let Some(before) = drop_before {
-                    let y = if before { rect.top() } else { rect.bottom() };
-                    ui.painter().hline(
-                        rect.left()..=rect.right(),
-                        y,
-                        egui::Stroke::new(2.0, ui.visuals().selection.bg_fill),
+                    let title = it.display_title();
+                    let video = media_item_is_video(it);
+                    let selected = self.playlist_sel == Some(i);
+                    let width = ui.available_width();
+                    let row_h = (ui.text_style_height(&egui::TextStyle::Body)
+                        + ui.spacing().button_padding.y * 2.0)
+                        .max(22.0);
+                    let (rect, resp) = ui.allocate_exact_size(
+                        egui::vec2(width, row_h),
+                        egui::Sense::click_and_drag(),
+                    );
+                    if resp.drag_started() {
+                        resp.dnd_set_drag_payload(i);
+                    }
+                    // Drag a playlist row onto another row (or a media-library
+                    // file onto it): the top half inserts before it, the bottom
+                    // half inserts after it.
+                    let row_drag = resp
+                        .dnd_hover_payload::<usize>()
+                        .is_some_and(|src| *src != i);
+                    let media_drag = resp.dnd_hover_payload::<PathBuf>().is_some();
+                    let drop_before = (row_drag || media_drag).then(|| {
+                        let pos = ui.input(|inp| inp.pointer.hover_pos());
+                        pos.is_none_or(|p| p.y < rect.center().y)
+                    });
+                    if let Some(before) = drop_before {
+                        let y = if before { rect.top() } else { rect.bottom() };
+                        ui.painter().hline(
+                            rect.left()..=rect.right(),
+                            y,
+                            egui::Stroke::new(2.0, ui.visuals().selection.bg_fill),
+                        );
+                    }
+                    // take_payload consumes even on a type mismatch, so only
+                    // release the type the current drag actually carries.
+                    if egui::DragAndDrop::has_payload_of_type::<PathBuf>(&resp.ctx) {
+                        if let Some(src) = resp.dnd_release_payload::<PathBuf>()
+                            && let Some(before) = drop_before
+                        {
+                            drop_media = Some((src.as_ref().clone(), i, before));
+                        }
+                    } else if let Some(src) = resp.dnd_release_payload::<usize>()
+                        && let Some(before) = drop_before
+                    {
+                        drop_to = Some((*src, i, before));
+                    }
+                    let visuals = ui.visuals().clone();
+                    let bg = if resp.dragged() {
+                        Some(visuals.widgets.hovered.weak_bg_fill)
+                    } else if selected {
+                        Some(visuals.selection.bg_fill)
+                    } else if resp.hovered() {
+                        Some(visuals.widgets.hovered.weak_bg_fill)
+                    } else {
+                        None
+                    };
+                    if let Some(bg) = bg {
+                        ui.painter()
+                            .rect_filled(rect, visuals.widgets.inactive.corner_radius, bg);
+                    }
+                    let icon_center = egui::Pos2::new(rect.left() + 13.0, rect.center().y);
+                    let icon_rect =
+                        egui::Rect::from_center_size(icon_center, egui::vec2(20.0, 20.0));
+                    paint_item_icon(
+                        ui.painter(),
+                        icon_rect,
+                        it.kind,
+                        video,
+                        visuals.text_color(),
+                    );
+                    let text_w = (rect.width() - 32.0).max(10.0);
+                    let mut job = egui::text::LayoutJob::single_section(
+                        title.clone(),
+                        egui::TextFormat {
+                            font_id: egui::TextStyle::Body.resolve(ui.style()),
+                            color: visuals.text_color(),
+                            ..Default::default()
+                        },
+                    );
+                    job.wrap.max_width = text_w;
+                    job.wrap.max_rows = 1;
+                    job.wrap.break_anywhere = true;
+                    let galley = ui.painter().layout_job(job);
+                    let text_pos = egui::Pos2::new(
+                        rect.left() + 28.0,
+                        rect.center().y - galley.size().y / 2.0,
+                    );
+                    ui.painter().galley(text_pos, galley, visuals.text_color());
+                    if resp.double_clicked() {
+                        activate = Some(i);
+                    } else if resp.clicked() {
+                        select = Some(i);
+                    }
+                }
+                if self.playlist.items.is_empty() {
+                    ui.weak(
+                        "Add Bible verses, songs, media or presentations with \"Add to Playlist\".",
                     );
                 }
-                if let Some(src) = resp.dnd_release_payload::<usize>()
-                    && let Some(before) = drop_before
-                {
-                    drop_to = Some((*src, i, before));
-                }
-                let visuals = ui.visuals().clone();
-                let bg = if resp.dragged() {
-                    Some(visuals.widgets.hovered.weak_bg_fill)
-                } else if selected {
-                    Some(visuals.selection.bg_fill)
-                } else if resp.hovered() {
-                    Some(visuals.widgets.hovered.weak_bg_fill)
-                } else {
-                    None
-                };
-                if let Some(bg) = bg {
-                    ui.painter()
-                        .rect_filled(rect, visuals.widgets.inactive.corner_radius, bg);
-                }
-                let icon_center = egui::Pos2::new(rect.left() + 13.0, rect.center().y);
-                let icon_rect = egui::Rect::from_center_size(icon_center, egui::vec2(20.0, 20.0));
-                paint_item_icon(
-                    ui.painter(),
-                    icon_rect,
-                    it.kind,
-                    video,
-                    visuals.text_color(),
-                );
-                let text_w = (rect.width() - 32.0).max(10.0);
-                let mut job = egui::text::LayoutJob::single_section(
-                    title.clone(),
-                    egui::TextFormat {
-                        font_id: egui::TextStyle::Body.resolve(ui.style()),
-                        color: visuals.text_color(),
-                        ..Default::default()
-                    },
-                );
-                job.wrap.max_width = text_w;
-                job.wrap.max_rows = 1;
-                job.wrap.break_anywhere = true;
-                let galley = ui.painter().layout_job(job);
-                let text_pos =
-                    egui::Pos2::new(rect.left() + 28.0, rect.center().y - galley.size().y / 2.0);
-                ui.painter().galley(text_pos, galley, visuals.text_color());
-                if resp.double_clicked() {
-                    activate = Some(i);
-                } else if resp.clicked() {
-                    select = Some(i);
-                }
-            }
-            if self.playlist.items.is_empty() {
-                ui.weak(
-                    "Add Bible verses, songs, media or presentations with \"Add to Playlist\".",
-                );
-            }
+            })
         });
+        // A media file dropped on empty playlist space appends at the end.
+        if drop_media.is_none()
+            && let Some(src) = append_media
+        {
+            drop_media = Some((src.as_ref().clone(), usize::MAX, false));
+        }
+        self.playlist_rect = Some(list_resp.response.rect);
         if let Some(i) = select {
             self.playlist_sel = Some(i);
         }
@@ -2607,6 +2640,27 @@ impl App {
                 self.playlist_sel = Some(to);
                 self.playlist_dirty = true;
             }
+        }
+        if let Some((path, i, before)) = drop_media {
+            let mut data = serde_json::Map::new();
+            data.insert(
+                "path".into(),
+                serde_json::Value::String(path.to_string_lossy().into_owned()),
+            );
+            let item = Item {
+                kind: ItemType::Media,
+                title: media_display_name(&path),
+                reference: path.to_string_lossy().into_owned(),
+                data,
+            };
+            let insert = if i == usize::MAX {
+                self.playlist.items.len()
+            } else {
+                if before { i } else { i + 1 }.min(self.playlist.items.len())
+            };
+            self.playlist.items.insert(insert, item);
+            self.playlist_sel = Some(insert);
+            self.playlist_dirty = true;
         }
         if let Some(i) = activate {
             self.activate_item(i);
@@ -3023,6 +3077,11 @@ impl App {
         if picked.is_empty() {
             return;
         }
+        // Files dropped over the playlist panel also go straight into it.
+        let over_playlist = self
+            .playlist_rect
+            .zip(ctx.input(|i| i.pointer.latest_pos()))
+            .is_some_and(|(r, p)| r.contains(p));
         let folders = Self::media_folders();
         let dir = self.media_folder_dir(&folders);
         let _ = std::fs::create_dir_all(&dir);
@@ -3033,24 +3092,38 @@ impl App {
                 rejected = true;
                 continue;
             }
-            if f.parent() == Some(dir.as_path()) {
-                self.media_sel = Some(f);
-                added += 1;
-                continue;
-            }
-            let Some(dest) = unique_path(&dir, &f) else {
-                continue;
+            let stored = if f.parent() == Some(dir.as_path()) {
+                Some(f)
+            } else {
+                unique_path(&dir, &f).and_then(|dest| {
+                    std::fs::copy(&f, &dest)
+                        .map_err(|e| self.status = format!("Could not add {}: {e}", f.display()))
+                        .ok()
+                        .map(|_| dest)
+                })
             };
-            if let Err(e) = std::fs::copy(&f, &dest) {
-                self.status = format!("Could not add {}: {e}", f.display());
-                continue;
-            }
-            self.media_sel = Some(dest);
+            let Some(dest) = stored else { continue };
+            self.media_sel = Some(dest.clone());
             added += 1;
+            if over_playlist {
+                let mut data = serde_json::Map::new();
+                data.insert(
+                    "path".into(),
+                    serde_json::Value::String(dest.to_string_lossy().into_owned()),
+                );
+                self.add_to_playlist(Item {
+                    kind: ItemType::Media,
+                    title: media_display_name(&dest),
+                    reference: dest.to_string_lossy().into_owned(),
+                    data,
+                });
+            }
         }
         if added > 0 {
-            self.tab = Tab::Media;
-            self.status = format!("Added {added} media file(s) to the library");
+            if !over_playlist {
+                self.tab = Tab::Media;
+            }
+            self.status = format!("Added {added} media file(s)");
         } else if rejected {
             self.status = "Dropped file type is not a supported media file".to_string();
         }
