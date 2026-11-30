@@ -3720,12 +3720,23 @@ fn superscript(n: u32) -> String {
 fn open_folder(path: &std::path::Path) {
     let _ = std::fs::create_dir_all(path);
     #[cfg(windows)]
-    let cmd = "explorer";
-    #[cfg(target_os = "macos")]
-    let cmd = "open";
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let cmd = "xdg-open";
-    let _ = std::process::Command::new(cmd).arg(path).spawn();
+    {
+        // `explorer.exe <path>` lands on Documents on some Windows setups;
+        // `start "" <path>` opens the folder through the shell reliably.
+        let _ = std::process::Command::new("cmd")
+            .args(["/c", "start", ""])
+            .arg(path)
+            .spawn();
+        return;
+    }
+    #[cfg(not(windows))]
+    {
+        #[cfg(target_os = "macos")]
+        let cmd = "open";
+        #[cfg(not(target_os = "macos"))]
+        let cmd = "xdg-open";
+        let _ = std::process::Command::new(cmd).arg(path).spawn();
+    }
 }
 
 /// A one-line row laid out right to left (buttons first, then a field filling the rest).
