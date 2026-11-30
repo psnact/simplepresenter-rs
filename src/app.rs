@@ -175,6 +175,93 @@ pub struct App {
     autosave_at: f64,
 }
 
+/// What a drag into the playlist carries, and the label shown under the cursor.
+#[derive(Clone)]
+struct PlDrag {
+    kind: PlKind,
+    label: String,
+}
+
+#[derive(Clone)]
+enum PlKind {
+    /// Playlist row reorder.
+    Row(usize),
+    Media(PathBuf),
+    Song(String),
+    Ppt(PathBuf),
+}
+
+impl PlDrag {
+    /// Build the playlist item a non-row payload drops in.
+    fn into_item(&self) -> Option<Item> {
+        let mut data = serde_json::Map::new();
+        match &self.kind {
+            PlKind::Row(_) => None,
+            PlKind::Media(path) => {
+                data.insert(
+                    "path".into(),
+                    serde_json::Value::String(path.to_string_lossy().into_owned()),
+                );
+                Some(Item {
+                    kind: ItemType::Media,
+                    title: media_display_name(path),
+                    reference: path.to_string_lossy().into_owned(),
+                    data,
+                })
+            }
+            PlKind::Song(title) => Some(Item {
+                kind: ItemType::Song,
+                title: title.clone(),
+                reference: title.clone(),
+                data: Default::default(),
+            }),
+            PlKind::Ppt(path) => {
+                data.insert(
+                    "path".into(),
+                    serde_json::Value::String(path.to_string_lossy().into_owned()),
+                );
+                Some(Item {
+                    kind: ItemType::PowerPoint,
+                    title: crate::ppt::name_of(path),
+                    reference: path.to_string_lossy().into_owned(),
+                    data,
+                })
+            }
+        }
+    }
+}
+
+/// Label that follows the pointer while a playlist drag is in the air.
+fn paint_drag_tooltip(ctx: &egui::Context) {
+    let Some(p) = egui::DragAndDrop::payload::<PlDrag>(ctx) else {
+        return;
+    };
+    let Some(pos) = ctx.pointer_latest_pos() else {
+        return;
+    };
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Tooltip,
+        egui::Id::new("pl_drag_tip"),
+    ));
+    let galley = painter.layout_no_wrap(
+        format!("  {}  ", p.label),
+        egui::FontId::proportional(13.0),
+        egui::Color32::WHITE,
+    );
+    let rect = egui::Rect::from_min_size(pos + egui::vec2(14.0, 18.0), galley.size());
+    painter.rect_filled(
+        rect.expand(2.0),
+        4.0,
+        ctx.theme()
+            .default_visuals()
+            .selection
+            .bg_fill
+            .gamma_multiply(0.9),
+    );
+    painter.galley(rect.min, galley, egui::Color32::WHITE);
+    ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
+}
+
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> App {
         let fonts = fonts::install(&cc.egui_ctx);
@@ -745,14 +832,22 @@ impl App {
                 }
                 for p in self.ppt_library.clone() {
                     let open = self.deck.as_ref().is_some_and(|d| d.path == p);
-                    let r = ui.selectable_label(
-                        self.ppt_sel.as_ref() == Some(&p),
-                        format!(
-                            "{}{}",
-                            if open { "▶ " } else { "" },
-                            crate::ppt::name_of(&p)
-                        ),
+                    let name = format!(
+                        "{}{}",
+                        if open { "▶ " } else { "" },
+                        crate::ppt::name_of(&p)
                     );
+                    let b = egui::Button::selectable(self.ppt_sel.as_ref() == Some(&p), name)
+                        .sense(egui::Sense::click_and_drag())
+                        .truncate()
+                        .min_size(egui::vec2(ui.available_width(), 0.0));
+                    let r = ui.add(b);
+                    if r.drag_started() {
+                        r.dnd_set_drag_payload(PlDrag {
+                            kind: PlKind::Ppt(p.clone()),
+                            label: crate::ppt::name_of(&p),
+                        });
+                    }
                     if r.clicked() {
                         self.ppt_sel = Some(p.clone());
                         self.open_deck(&p);
@@ -1826,9 +1921,16 @@ impl App {
                                 self.song_ui.selected.as_deref() == Some(t),
                                 t.as_str(),
                             )
+                            .sense(egui::Sense::click_and_drag())
                             .truncate()
                             .min_size(egui::vec2(ui.available_width(), 0.0));
                             let r = ui.add(b);
+                            if r.drag_started() {
+                                r.dnd_set_drag_payload(PlDrag {
+                                    kind: PlKind::Song(t.clone()),
+                                    label: t.clone(),
+                                });
+                            }
                             if r.clicked() {
                                 pick = Some(t.clone());
                             }
@@ -2088,7 +2190,10 @@ impl App {
                         let r = ui.add(b);
                         // Drag a library file onto the playlist to add it.
                         if r.drag_started() {
-                            r.dnd_set_drag_payload(f.clone());
+                            r.dnd_set_drag_payload(PlDrag {
+                                kind: PlKind::Media(f.clone()),
+                                label: name.clone(),
+                            });
                         }
                         if r.clicked() {
                             self.media_sel = Some(f.clone());
@@ -2515,7 +2620,7 @@ impl App {
         let mut select = None;
         let mut drop_to = None;
         let mut drop_media = None;
-        let (list_resp, append_media) = ui.dnd_drop_zone::<PathBuf, _>(egui::Frame::new(), |ui| {
+        let (list_resp, append_drag) = ui.dnd_drop_zone::<PlDrag, _>(egui::Frame::new(), |ui| {
             list_box(ui, "playlist", list_h, |ui| {
                 for (i, it) in self.playlist.items.iter().enumerate() {
                     if !playlist_filter_matches(filter, it) {
@@ -2533,16 +2638,18 @@ impl App {
                         egui::Sense::click_and_drag(),
                     );
                     if resp.drag_started() {
-                        resp.dnd_set_drag_payload(i);
+                        resp.dnd_set_drag_payload(PlDrag {
+                            kind: PlKind::Row(i),
+                            label: title.clone(),
+                        });
                     }
                     // Drag a playlist row onto another row (or a media-library
-                    // file onto it): the top half inserts before it, the bottom
-                    // half inserts after it.
-                    let row_drag = resp
-                        .dnd_hover_payload::<usize>()
-                        .is_some_and(|src| *src != i);
-                    let media_drag = resp.dnd_hover_payload::<PathBuf>().is_some();
-                    let drop_before = (row_drag || media_drag).then(|| {
+                    // file, song or presentation onto it): the top half inserts
+                    // before it, the bottom half inserts after it.
+                    let dragging = resp
+                        .dnd_hover_payload::<PlDrag>()
+                        .is_some_and(|p| !matches!(p.kind, PlKind::Row(r) if r == i));
+                    let drop_before = dragging.then(|| {
                         let pos = ui.input(|inp| inp.pointer.hover_pos());
                         pos.is_none_or(|p| p.y < rect.center().y)
                     });
@@ -2554,18 +2661,13 @@ impl App {
                             egui::Stroke::new(2.0, ui.visuals().selection.bg_fill),
                         );
                     }
-                    // take_payload consumes even on a type mismatch, so only
-                    // release the type the current drag actually carries.
-                    if egui::DragAndDrop::has_payload_of_type::<PathBuf>(&resp.ctx) {
-                        if let Some(src) = resp.dnd_release_payload::<PathBuf>()
-                            && let Some(before) = drop_before
-                        {
-                            drop_media = Some((src.as_ref().clone(), i, before));
-                        }
-                    } else if let Some(src) = resp.dnd_release_payload::<usize>()
+                    if let Some(p) = resp.dnd_release_payload::<PlDrag>()
                         && let Some(before) = drop_before
                     {
-                        drop_to = Some((*src, i, before));
+                        match p.kind {
+                            PlKind::Row(from) => drop_to = Some((from, i, before)),
+                            _ => drop_media = Some((p.as_ref().clone(), i, before)),
+                        }
                     }
                     let visuals = ui.visuals().clone();
                     let bg = if resp.dragged() {
@@ -2623,10 +2725,12 @@ impl App {
             })
         });
         // A media file dropped on empty playlist space appends at the end.
+        // A dragged item dropped on empty playlist space appends at the end.
         if drop_media.is_none()
-            && let Some(src) = append_media
+            && let Some(p) = append_drag
+            && !matches!(p.kind, PlKind::Row(_))
         {
-            drop_media = Some((src.as_ref().clone(), usize::MAX, false));
+            drop_media = Some((p.as_ref().clone(), usize::MAX, false));
         }
         self.playlist_rect = Some(list_resp.response.rect);
         if let Some(i) = select {
@@ -2641,18 +2745,9 @@ impl App {
                 self.playlist_dirty = true;
             }
         }
-        if let Some((path, i, before)) = drop_media {
-            let mut data = serde_json::Map::new();
-            data.insert(
-                "path".into(),
-                serde_json::Value::String(path.to_string_lossy().into_owned()),
-            );
-            let item = Item {
-                kind: ItemType::Media,
-                title: media_display_name(&path),
-                reference: path.to_string_lossy().into_owned(),
-                data,
-            };
+        if let Some((drag, i, before)) = drop_media
+            && let Some(item) = drag.into_item()
+        {
             let insert = if i == usize::MAX {
                 self.playlist.items.len()
             } else {
@@ -3961,6 +4056,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.shortcuts(ctx);
         self.handle_dropped_files(ctx);
+        paint_drag_tooltip(ctx);
         self.media.tick(ctx);
         self.poll_deck(ctx);
         self.autosave(ctx);
