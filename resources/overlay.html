@@ -7,9 +7,12 @@
 <style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
 #wrap { position: absolute; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; }
-#box { display: flex; flex-direction: column; }
+#box { display: flex; flex-direction: column; opacity: 1; transform: translateY(0); transition: opacity 0.45s ease, transform 0.45s ease; }
 #inner { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
-#box.hidden, .hidden { display: none !important; }
+.hidden { display: none !important; }
+/* The text box stays laid out while hidden so it can animate: it enters from
+   below while fading in and exits downward while fading out. */
+#box.hidden { display: flex !important; opacity: 0; transform: translateY(40px); }
 .bracket-text { font-style: italic; }
 .media { position: absolute; object-fit: contain; transition: all 0.35s ease; }
 .media.card { left: 50%; transform: translateX(-50%); border-radius: 12px; }

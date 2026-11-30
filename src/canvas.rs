@@ -233,20 +233,36 @@ fn paint_block(
                 fill(x0, x1, top, bottom);
             }
         } else {
-            // A paragraph ends at a row ending with a newline (or at the last row).
+            // A paragraph ends at a row ending with a newline (or at the last
+            // row). The box hugs the text itself: the extra line spacing lives
+            // below each row, so the box height is the unspaced row height and
+            // it moves down with the text instead of growing taller.
+            let spacing = b.spacing.max(1.0);
             let mut para_top = f32::INFINITY;
             let mut para_bottom = f32::NEG_INFINITY;
+            let mut gap_below = 0.0;
             for (i, row) in rows.iter().enumerate() {
                 let r0 = row.rect();
                 if !r0.is_positive() {
                     continue;
                 }
+                let text_h = r0.height() / spacing;
                 para_top = para_top.min(r0.top());
-                para_bottom = para_bottom.max(r0.bottom());
+                para_bottom = para_bottom.max(r0.top() + text_h);
+                gap_below = r0.height() - text_h;
                 if row.ends_with_newline || i + 1 == rows.len() {
                     if para_top < para_bottom {
                         let (x0, x1) = span((left, right));
-                        fill(x0, x1, para_top, para_bottom);
+                        // Padding may expand at most halfway into the gap after
+                        // the box, so adjacent boxes never overlap at 100%+.
+                        let pad_y = pad.y.min(gap_below / 2.0);
+                        let r =
+                            Rect::from_min_max(Pos2::new(x0, para_top), Pos2::new(x1, para_bottom));
+                        p.rect_filled(
+                            r.translate(pos.to_vec2()).expand2(Vec2::new(pad.x, pad_y)),
+                            radius,
+                            st.highlight_color.scaled(opacity),
+                        );
                     }
                     para_top = f32::INFINITY;
                     para_bottom = f32::NEG_INFINITY;
