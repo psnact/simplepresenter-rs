@@ -86,7 +86,6 @@ fn job(
     st: &TextStyle,
     scale: f32,
     width: f32,
-    line_spacing: f32,
     fonts: &FontSet,
     bracket_italics: bool,
 ) -> LayoutJob {
@@ -99,7 +98,7 @@ fn job(
     let format = |italics: bool| TextFormat {
         font_id: FontId::new(size, fonts.family(&st.family, st.bold)),
         color: st.color.color(),
-        line_height: Some(size * 1.2 * line_spacing.clamp(0.5, 3.0)),
+        line_height: Some(size * 1.2),
         italics,
         underline: if st.underline {
             Stroke::new((size * 0.06).max(1.0), st.color.color())
@@ -143,19 +142,48 @@ fn job(
     };
     job.wrap.max_width = width.max(10.0);
     job.halign = halign;
+    // An empty paragraph still takes a full line, like a blank line in the original.
+    job.first_row_min_height = size * 1.2;
     job
 }
 
 struct Block {
-    galley: std::sync::Arc<egui::Galley>,
+    /// One galley per "\n"-separated paragraph, so extra line spacing goes only
+    /// between real lines — never inside a line that wraps.
+    galleys: Vec<std::sync::Arc<egui::Galley>>,
     style: TextStyle,
     /// Line spacing factor; at 100% the highlight is one box around the whole block.
     spacing: f32,
+    /// Extra gap inserted after each paragraph (Qt's per-paragraph bottom margin).
+    extra: f32,
 }
 
 impl Block {
     fn height(&self) -> f32 {
-        self.galley.size().y
+        let rows: f32 = self.galleys.iter().map(|g| g.size().y).sum();
+        rows + self.extra * self.galleys.len().saturating_sub(1) as f32
+    }
+
+    /// Position of each paragraph's galley, stacked top-down.
+    fn positions(&self, pos: Pos2) -> Vec<Pos2> {
+        let mut y = pos.y;
+        self.galleys
+            .iter()
+            .map(|g| {
+                let p = Pos2::new(pos.x, y);
+                y += g.size().y + self.extra;
+                p
+            })
+            .collect()
+    }
+
+    /// Bounding rect of every paragraph at `pos`.
+    fn rect(&self, pos: Pos2) -> Rect {
+        let mut r = Rect::NOTHING;
+        for (g, gp) in self.galleys.iter().zip(self.positions(pos)) {
+            r = r.union(g.rect.translate(gp.to_vec2()));
+        }
+        r
     }
 }
 
@@ -180,22 +208,36 @@ fn paint_block(
     hug: bool,
 ) {
     let st = &b.style;
+    let positions = b.positions(pos);
     if st.highlight {
         let pad = Vec2::new(pad_x, pad_y) * scale;
         let radius = CornerRadius::same((st.highlight_radius * scale).clamp(0.0, 255.0) as u8);
-        let rows = &b.galley.rows;
+        // Row rects in block coordinates: x is galley-local, y gains the
+        // paragraph's offset so spacing opens between paragraphs.
+        let row_rects = |g: &egui::Galley, dy: f32| {
+            let (mut l, mut r) = (f32::INFINITY, f32::NEG_INFINITY);
+            let (mut t, mut bt) = (f32::INFINITY, f32::NEG_INFINITY);
+            for row in &g.rows {
+                if row.glyphs.is_empty() {
+                    continue;
+                }
+                let rr = row.rect().translate(Vec2::new(0.0, dy));
+                l = l.min(rr.left());
+                r = r.max(rr.right());
+                t = t.min(rr.top());
+                bt = bt.max(rr.bottom());
+            }
+            (l, r, t, bt)
+        };
         // Union of all rows, for a single box around the block and for uniform box widths.
         let (mut left, mut right) = (f32::INFINITY, f32::NEG_INFINITY);
         let (mut top, mut bottom) = (f32::INFINITY, f32::NEG_INFINITY);
-        for row in rows {
-            if row.glyphs.is_empty() {
-                continue;
-            }
-            let r = row.rect();
-            left = left.min(r.left());
-            right = right.max(r.right());
-            top = top.min(r.top());
-            bottom = bottom.max(r.bottom());
+        for (g, gp) in b.galleys.iter().zip(&positions) {
+            let (l, r, t, bt) = row_rects(g, gp.y - pos.y);
+            left = left.min(l);
+            right = right.max(r);
+            top = top.min(t);
+            bottom = bottom.max(bt);
         }
         let fixed_w = if st.highlight_uniform && st.highlight_width > 0.0 {
             Some((area_w * (st.highlight_width / 100.0).clamp(0.0, 1.0)).max(1.0))
@@ -233,39 +275,21 @@ fn paint_block(
                 fill(x0, x1, top, bottom);
             }
         } else {
-            // A paragraph ends at a row ending with a newline (or at the last
-            // row). The box hugs the text itself: the extra line spacing lives
-            // below each row, so the box height is the unspaced row height and
-            // it moves down with the text instead of growing taller.
-            let spacing = b.spacing.max(1.0);
-            let mut para_top = f32::INFINITY;
-            let mut para_bottom = f32::NEG_INFINITY;
-            let mut gap_below = 0.0;
-            for (i, row) in rows.iter().enumerate() {
-                let r0 = row.rect();
-                if !r0.is_positive() {
-                    continue;
-                }
-                let text_h = r0.height() / spacing;
-                para_top = para_top.min(r0.top());
-                para_bottom = para_bottom.max(r0.top() + text_h);
-                gap_below = r0.height() - text_h;
-                if row.ends_with_newline || i + 1 == rows.len() {
-                    if para_top < para_bottom {
-                        let (x0, x1) = span((left, right));
-                        // Padding may expand at most halfway into the gap after
-                        // the box, so adjacent boxes never overlap at 100%+.
-                        let pad_y = pad.y.min(gap_below / 2.0);
-                        let r =
-                            Rect::from_min_max(Pos2::new(x0, para_top), Pos2::new(x1, para_bottom));
-                        p.rect_filled(
-                            r.translate(pos.to_vec2()).expand2(Vec2::new(pad.x, pad_y)),
-                            radius,
-                            st.highlight_color.scaled(opacity),
-                        );
-                    }
-                    para_top = f32::INFINITY;
-                    para_bottom = f32::NEG_INFINITY;
+            // One box per paragraph, hugging its text. The vertical padding may
+            // expand at most halfway into the gap between paragraphs, so boxes
+            // keep a constant height and never overlap at 100%+.
+            let pad_y = pad.y.min(b.extra / 2.0);
+            for (g, gp) in b.galleys.iter().zip(&positions) {
+                let (l, r, t, bt) = row_rects(g, gp.y - pos.y);
+                if t < bt {
+                    let (x0, x1) = span((l, r));
+                    let rect = Rect::from_min_max(Pos2::new(x0, t), Pos2::new(x1, bt));
+                    p.rect_filled(
+                        rect.translate(pos.to_vec2())
+                            .expand2(Vec2::new(pad.x, pad_y)),
+                        radius,
+                        st.highlight_color.scaled(opacity),
+                    );
                 }
             }
         }
@@ -290,11 +314,13 @@ fn paint_block(
                 ]
             };
             for d in ring {
-                p.galley_with_override_text_color(
-                    pos + off + *d * blur * k,
-                    b.galley.clone(),
-                    st.shadow_color.scaled(a * opacity),
-                );
+                for (g, gp) in b.galleys.iter().zip(&positions) {
+                    p.galley_with_override_text_color(
+                        *gp + off + *d * blur * k,
+                        g.clone(),
+                        st.shadow_color.scaled(a * opacity),
+                    );
+                }
             }
         }
     }
@@ -303,14 +329,18 @@ fn paint_block(
         let n = 16;
         for i in 0..n {
             let ang = i as f32 / n as f32 * std::f32::consts::TAU;
-            p.galley_with_override_text_color(
-                pos + Vec2::angled(ang) * w,
-                b.galley.clone(),
-                st.outline_color.scaled(opacity),
-            );
+            for (g, gp) in b.galleys.iter().zip(&positions) {
+                p.galley_with_override_text_color(
+                    *gp + Vec2::angled(ang) * w,
+                    g.clone(),
+                    st.outline_color.scaled(opacity),
+                );
+            }
         }
     }
-    p.galley_with_override_text_color(pos, b.galley.clone(), st.color.scaled(opacity));
+    for (g, gp) in b.galleys.iter().zip(&positions) {
+        p.galley_with_override_text_color(*gp, g.clone(), st.color.scaled(opacity));
+    }
 }
 
 pub fn paint(p: &Painter, rect: Rect, f: &Frame, _ctx: &egui::Context) {
@@ -386,22 +416,22 @@ pub fn paint(p: &Painter, rect: Rect, f: &Frame, _ctx: &egui::Context) {
         } else {
             cfg.line_spacing.max(spacing_min).min(3.0)
         };
+        // One galley per "\n"-separated paragraph; the extra line spacing is
+        // applied only between them, like the original's paragraph margins.
+        let galleys: Vec<_> = main
+            .split('\n')
+            .map(|para| p.layout_job(job(para, &main_style, scale, width, f.fonts, true)))
+            .collect();
         let main_b = Block {
-            galley: p.layout_job(job(
-                main,
-                &main_style,
-                scale,
-                width,
-                line_spacing,
-                f.fonts,
-                true,
-            )),
+            galleys,
             style: main_style.clone(),
             spacing: line_spacing,
+            extra: ((line_spacing - 1.0).max(0.0)) * (main_style.size.max(1.0) * scale) * 1.2,
         };
         let ref_b = reference.filter(|r| !r.trim().is_empty()).map(|r| Block {
-            galley: p.layout_job(job(r, &ref_style, scale, width, 1.0, f.fonts, false)),
+            galleys: vec![p.layout_job(job(r, &ref_style, scale, width, f.fonts, false))],
             spacing: 1.0,
+            extra: 0.0,
             style: ref_style.clone(),
         });
         let text_h = main_b.height()
@@ -450,7 +480,7 @@ pub fn paint(p: &Painter, rect: Rect, f: &Frame, _ctx: &egui::Context) {
             (r, ref_top, ref_pad_x, hl_pad_y, true),
         ] {
             let pos = Pos2::new(anchor_x(b.style.align, inner.left(), inner.right()), y);
-            bounds = bounds.union(b.galley.rect.translate(pos.to_vec2()));
+            bounds = bounds.union(b.rect(pos));
             paint_block(p, &b, pos, scale, opacity, inner.width(), pad_x, pad_y, hug);
         }
         if cfg.border && bounds.is_positive() {
@@ -481,7 +511,7 @@ pub fn paint(p: &Painter, rect: Rect, f: &Frame, _ctx: &egui::Context) {
     for (b, is_reference) in [pair.0, pair.1].into_iter().flatten() {
         let x = anchor_x(b.style.align, inner.left(), inner.right());
         let pos = Pos2::new(x, y);
-        bounds = bounds.union(b.galley.rect.translate(pos.to_vec2()));
+        bounds = bounds.union(b.rect(pos));
         paint_block(
             p,
             &b,

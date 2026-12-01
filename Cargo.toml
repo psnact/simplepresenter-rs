@@ -29,6 +29,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 fontdb = "0.18"
+ttf-parser = "0.25"
 
 [profile.dev.package."*"]
 opt-level = 2

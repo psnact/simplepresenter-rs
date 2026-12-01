@@ -1617,6 +1617,7 @@ impl App {
             ui,
             &mut self.bible_ui.reference,
             "e.g. John 3:16 or John 3 16",
+            true,
         );
         if self.bible_ui.focus_reference {
             r.request_focus();
@@ -1722,6 +1723,7 @@ impl App {
                 ui,
                 &mut self.bible_ui.search,
                 "Search for words in Bible text...",
+                true,
             );
             let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if search || enter {
@@ -1852,7 +1854,7 @@ impl App {
                 .clicked();
             new_song = ui.button("Add Song").clicked();
             reload = ui.button("Refresh").clicked();
-            let (r, _) = fill_text(ui, &mut self.song_ui.search, "Search songs...");
+            let (r, _) = fill_text(ui, &mut self.song_ui.search, "Search songs...", false);
             if self.song_ui.focus_search {
                 r.request_focus();
                 self.song_ui.focus_search = false;
@@ -3999,19 +4001,29 @@ fn playlist_filter_matches(filter: usize, it: &Item) -> bool {
 }
 
 /// A single-line search field filling the rest of the row (exactly, so side panels don't grow),
-/// with a leading X that clears the text — like the original app's QLineEdit leading clear action.
+/// with an X that clears the text — the original app's QLineEdit clear action.
+/// `trailing` puts the X just after the end of the field's text; otherwise it leads.
 /// Returns the field response and whether the X was clicked this frame.
-fn fill_text(ui: &mut Ui, text: &mut String, hint: &str) -> (egui::Response, bool) {
+fn fill_text(ui: &mut Ui, text: &mut String, hint: &str, trailing: bool) -> (egui::Response, bool) {
     let h = ui.spacing().interact_size.y;
     let has_text = !text.is_empty();
     // Default TextEdit margin is Margin::symmetric(4, 2); with text present,
-    // add room on the left so the text starts after the clear button.
+    // reserve room on the button's side so the text never runs underneath it.
     let margin = if has_text {
-        egui::Margin {
-            left: 22,
-            right: 4,
-            top: 2,
-            bottom: 2,
+        if trailing {
+            egui::Margin {
+                left: 4,
+                right: 28,
+                top: 2,
+                bottom: 2,
+            }
+        } else {
+            egui::Margin {
+                left: 22,
+                right: 4,
+                top: 2,
+                bottom: 2,
+            }
         }
     } else {
         egui::Margin::symmetric(4, 2)
@@ -4025,11 +4037,16 @@ fn fill_text(ui: &mut Ui, text: &mut String, hint: &str) -> (egui::Response, boo
     let mut cleared = false;
     if has_text {
         // Small button with an X, like the original app's clear action.
+        let btn_x = if trailing {
+            r.rect.right() - 14.0
+        } else {
+            r.rect.left() + 11.0
+        };
         let btn_rect = egui::Rect::from_center_size(
-            egui::pos2(r.rect.left() + 11.0, r.rect.center().y),
+            egui::pos2(btn_x, r.rect.center().y),
             egui::vec2(16.0, 16.0),
         );
-        let resp = ui.interact(btn_rect, r.id.with("leading_clear"), egui::Sense::click());
+        let resp = ui.interact(btn_rect, r.id.with("clear"), egui::Sense::click());
         let widgets = &ui.visuals().widgets;
         let (bg, fg) = if resp.hovered() {
             (widgets.hovered.bg_fill, widgets.hovered.fg_stroke.color)

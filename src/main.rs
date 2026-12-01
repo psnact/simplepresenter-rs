@@ -32,6 +32,14 @@ mod update;
 
 fn main() -> eframe::Result {
     env_logger::init();
+    // Leave a crash log in the data directory: a GUI build shows no console,
+    // so a panic would otherwise vanish without a trace.
+    std::panic::set_hook(Box::new(|info| {
+        let trace = std::backtrace::Backtrace::capture();
+        let msg = format!("{info}\n\n{trace}");
+        let _ = std::fs::write(paths::data_dir().join("crash.log"), &msg);
+        eprintln!("{msg}");
+    }));
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--youtube-player") {
         return player::run(&args[2..]);

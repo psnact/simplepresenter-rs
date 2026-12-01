@@ -92,6 +92,11 @@ impl FontSet {
             let Ok(bytes) = std::fs::read(&face.path) else {
                 continue;
             };
+            // Skip font files the text stack cannot parse: registering one
+            // would make every layout of that family panic.
+            if ttf_parser::Face::parse(&bytes, face.index).is_err() {
+                continue;
+            }
             let mut data = FontData::from_owned(bytes);
             data.index = face.index;
             self.defs.font_data.insert(key.clone(), Arc::new(data));
@@ -236,5 +241,40 @@ mod tests {
         );
         assert_eq!(super::family_of("Lato-Light"), None);
         assert_eq!(super::family_of("Lato-Italic"), None);
+    }
+
+    /// Every installed font the picker offers must load and lay out text without
+    /// panicking — one bad font file crashed font selection on Windows.
+    #[test]
+    fn system_fonts_load_and_layout() {
+        let ctx = egui::Context::default();
+        let mut fonts = super::install(&ctx);
+        let families = fonts.families.clone();
+        for fam in &families {
+            fonts.ensure(&ctx, fam);
+        }
+        let mut bad = Vec::new();
+        ctx.begin_pass(egui::RawInput::default());
+        {
+            for fam in &families {
+                let font_id = egui::FontId::new(24.0, fonts.family(fam, false));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    ctx.fonts_mut(|f| {
+                        let _ = f.layout_job(egui::text::LayoutJob::single_section(
+                            "Hello, world 123".to_owned(),
+                            egui::TextFormat {
+                                font_id,
+                                ..Default::default()
+                            },
+                        ));
+                    });
+                }));
+                if r.is_err() {
+                    bad.push(fam.clone());
+                }
+            }
+        }
+        ctx.end_pass();
+        assert!(bad.is_empty(), "fonts that panic on load/layout: {bad:?}");
     }
 }
