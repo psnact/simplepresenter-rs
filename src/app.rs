@@ -4045,30 +4045,42 @@ fn fill_text(ui: &mut Ui, text: &mut String, hint: &str, trailing: bool) -> (egu
                     .size()
                     .x
             });
-            (r.rect.left() + margin.left as f32 + text_w + 12.0).min(r.rect.right() - 14.0)
+            (r.rect.left() + margin.left as f32 + text_w + 20.0).min(r.rect.right() - 14.0)
         } else {
             r.rect.left() + 11.0
         };
         let btn_rect = egui::Rect::from_center_size(
             egui::pos2(btn_x, r.rect.center().y),
-            egui::vec2(16.0, 16.0),
+            egui::vec2(20.0, 15.0),
         );
         let resp = ui.interact(btn_rect, r.id.with("clear"), egui::Sense::click());
         let widgets = &ui.visuals().widgets;
         let (bg, fg) = if resp.hovered() {
             (widgets.hovered.bg_fill, widgets.hovered.fg_stroke.color)
         } else {
-            (widgets.inactive.bg_fill, widgets.inactive.fg_stroke.color)
+            (
+                widgets.inactive.bg_fill,
+                widgets.noninteractive.fg_stroke.color,
+            )
         };
-        ui.painter().rect_filled(btn_rect, 4.0, bg);
-        ui.painter().rect_stroke(
-            btn_rect,
-            4.0,
-            egui::Stroke::new(1.0, widgets.noninteractive.bg_stroke.color),
-            egui::StrokeKind::Inside,
-        );
-        let c = btn_rect.center();
-        let a = 3.5;
+        // Tag/backspace-shaped outline: a rounded box with a point on the left.
+        let rr = btn_rect;
+        let pts = vec![
+            egui::pos2(rr.left(), rr.center().y),
+            egui::pos2(rr.left() + 6.0, rr.top() + 1.0),
+            egui::pos2(rr.right() - 4.0, rr.top() + 1.0),
+            egui::pos2(rr.right() - 1.0, rr.top() + 4.0),
+            egui::pos2(rr.right() - 1.0, rr.bottom() - 4.0),
+            egui::pos2(rr.right() - 4.0, rr.bottom() - 1.0),
+            egui::pos2(rr.left() + 6.0, rr.bottom() - 1.0),
+        ];
+        ui.painter().rect_filled(rr, 3.0, bg);
+        ui.painter().add(egui::epaint::PathShape::closed_line(
+            pts,
+            egui::Stroke::new(1.5, fg),
+        ));
+        let c = egui::pos2(btn_rect.center().x + 2.0, btn_rect.center().y);
+        let a = 3.0;
         let stroke = egui::Stroke::new(1.5, fg);
         ui.painter().line_segment(
             [egui::pos2(c.x - a, c.y - a), egui::pos2(c.x + a, c.y + a)],
