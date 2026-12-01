@@ -4038,7 +4038,14 @@ fn fill_text(ui: &mut Ui, text: &mut String, hint: &str, trailing: bool) -> (egu
     if has_text {
         // Small button with an X, like the original app's clear action.
         let btn_x = if trailing {
-            r.rect.right() - 14.0
+            // Just past the end of the typed text, with a small gap.
+            let font_id = egui::TextStyle::Body.resolve(ui.style());
+            let text_w = ui.ctx().fonts_mut(|f| {
+                f.layout_no_wrap(text.clone(), font_id, egui::Color32::WHITE)
+                    .size()
+                    .x
+            });
+            (r.rect.left() + margin.left as f32 + text_w + 12.0).min(r.rect.right() - 14.0)
         } else {
             r.rect.left() + 11.0
         };

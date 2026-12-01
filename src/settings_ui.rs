@@ -266,54 +266,8 @@ pub fn song_lyrics(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) {
     shadow(ui, &mut cfg.text, id);
     outline(ui, &mut cfg.text, id);
     highlight(ui, &mut cfg.text, id, true);
-    enforce_song_border(cfg);
-    let allow = border_allowed(cfg);
-    group(ui, "Border", |ui| {
-        form(ui, "song-border", |f| {
-            f.row("Border:", |ui| {
-                ui.add_enabled(
-                    allow,
-                    egui::Checkbox::new(&mut cfg.border, "Draw border around highlight"),
-                )
-            });
-            let on = allow && cfg.border;
-            f.row("Border Color:", |ui| {
-                ui.add_enabled_ui(on, |ui| color(ui, &mut cfg.border_color))
-            });
-            f.row("Border Thickness:", |ui| {
-                ui.add_enabled(
-                    on,
-                    egui::Slider::new(&mut cfg.border_thickness, 1.0..=20.0).suffix(" px"),
-                )
-            });
-            f.row("Horizontal Padding:", |ui| {
-                ui.add_enabled(
-                    on,
-                    egui::Slider::new(&mut cfg.border_padding[0], 0.0..=400.0).suffix(" px"),
-                )
-            });
-            f.row("Vertical Padding:", |ui| {
-                ui.add_enabled(
-                    on,
-                    egui::Slider::new(&mut cfg.border_padding[1], 0.0..=400.0).suffix(" px"),
-                )
-            });
-            if !allow {
-                f.note("The border is only available at 100% line spacing.");
-            }
-        });
-    });
-}
-
-/// The song border needs 100% line spacing, as in the original.
-pub fn border_allowed(cfg: &OverlayConfig) -> bool {
-    (cfg.line_spacing * 100.0).round() as i32 == 100
-}
-
-pub fn enforce_song_border(cfg: &mut OverlayConfig) {
-    if !border_allowed(cfg) {
-        cfg.border = false;
-    }
+    // Border settings were removed: song highlights never draw a border.
+    cfg.border = false;
 }
 
 /// "Bible Text Settings..." dialog body.
@@ -605,19 +559,5 @@ mod tests {
         release_managed_background(src.to_str().unwrap());
         assert!(src.is_file());
         let _ = std::fs::remove_file(&src);
-    }
-
-    #[test]
-    fn song_border_needs_full_line_spacing() {
-        let mut cfg = OverlayConfig {
-            border: true,
-            line_spacing: 1.0,
-            ..OverlayConfig::default()
-        };
-        enforce_song_border(&mut cfg);
-        assert!(cfg.border);
-        cfg.line_spacing = 1.2;
-        enforce_song_border(&mut cfg);
-        assert!(!cfg.border);
     }
 }
