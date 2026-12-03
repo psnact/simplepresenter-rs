@@ -85,13 +85,15 @@ fn main() -> eframe::Result {
         // command-line arguments. Create the event loop explicitly so the
         // open-file handlers can be installed before the event loop starts.
         let event_loop = EventLoop::<eframe::UserEvent>::with_user_event().build()?;
-        macos_open::install_open_file_handlers();
         let mut winit_app = eframe::create_native(
             "SimplePresenter",
             options,
             Box::new(|cc| Ok(Box::new(app::App::new(cc)))),
             &event_loop,
         );
+        // winit creates its application delegate during create_native; install
+        // the Finder document handlers only after that delegate exists.
+        macos_open::install_open_file_handlers();
         event_loop.run_app(&mut winit_app)?;
         return Ok(());
     }
