@@ -18,8 +18,21 @@
       <key>CFBundleTypeName</key><string>SimplePresenter Playlist</string>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
-      <key>CFBundleTypeExtensions</key><array><string>spp</string></array>
+      <key>LSItemContentTypes</key><array><string>com.psnact.SimplePresenter.playlist</string></array>
+      <key>CFBundleTypeExtensions</key><array><string>spp</string><string>service</string></array>
       <key>CFBundleTypeIconFile</key><string>SimplePresenter</string>
+    </dict>
+  </array>
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>com.psnact.SimplePresenter.playlist</string>
+      <key>UTTypeDescription</key><string>SimplePresenter Playlist</string>
+      <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>spp</string><string>service</string></array>
+      </dict>
     </dict>
   </array>
 </dict>

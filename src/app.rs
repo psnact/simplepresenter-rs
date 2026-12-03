@@ -272,6 +272,13 @@ fn paint_drag_tooltip(ctx: &egui::Context) {
     ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
 }
 
+fn is_playlist_file(path: &std::path::Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("spp") || e.eq_ignore_ascii_case("service"))
+}
+
 fn playlist_arg() -> Option<PathBuf> {
     std::env::args_os().skip(1).find_map(|arg| {
         let arg = arg.to_string_lossy();
@@ -280,15 +287,7 @@ fn playlist_arg() -> Option<PathBuf> {
             return None;
         }
         let path = PathBuf::from(arg);
-        if path.is_file()
-            && path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("spp") || e.eq_ignore_ascii_case("service"))
-        {
-            Some(path)
-        } else {
-            None
-        }
+        is_playlist_file(&path).then_some(path)
     })
 }
 
@@ -300,6 +299,8 @@ impl App {
         let songs_dir = paths::songs_dir();
         songs::seed_songs(&songs_dir);
         let bibles = bible::available_bibles();
+        #[cfg(target_os = "macos")]
+        crate::macos_open::set_repaint_context(cc.egui_ctx.clone());
         let mut app = App {
             songs: SongLibrary::load_dir(&songs_dir),
             fonts,
@@ -399,6 +400,12 @@ impl App {
         app.load_bible(idx);
         if let Some(p) = playlist_arg() {
             app.open_service(p);
+        }
+        #[cfg(target_os = "macos")]
+        for p in crate::macos_open::take_open_files() {
+            if is_playlist_file(&p) {
+                app.open_service(p);
+            }
         }
         if let Some(e) = app.songs.errors.first() {
             app.status = e.clone();
@@ -4686,6 +4693,12 @@ impl eframe::App for App {
         if self.startup_maximize_pending {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
             self.startup_maximize_pending = false;
+        }
+        #[cfg(target_os = "macos")]
+        for p in crate::macos_open::take_open_files() {
+            if is_playlist_file(&p) {
+                self.open_service(p);
+            }
         }
         self.shortcuts(ctx);
         self.handle_dropped_files(ctx);

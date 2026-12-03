@@ -1,5 +1,5 @@
 //! SimplePresenter: Bible and lyrics projection.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 #![deny(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -17,6 +17,8 @@ mod browser;
 mod canvas;
 mod displays;
 mod fonts;
+#[cfg(target_os = "macos")]
+mod macos_open;
 mod media;
 mod offscreen;
 mod paths;
@@ -75,6 +77,25 @@ fn main() -> eframe::Result {
         })),
         ..Default::default()
     };
+    #[cfg(target_os = "macos")]
+    {
+        use winit::event_loop::EventLoop;
+
+        // macOS sends double-clicked documents as Apple events rather than
+        // command-line arguments. Create the event loop explicitly so the
+        // open-file handlers can be installed before the event loop starts.
+        let event_loop = EventLoop::<eframe::UserEvent>::with_user_event().build()?;
+        macos_open::install_open_file_handlers();
+        let mut winit_app = eframe::create_native(
+            "SimplePresenter",
+            options,
+            Box::new(|cc| Ok(Box::new(app::App::new(cc)))),
+            &event_loop,
+        );
+        event_loop.run_app(&mut winit_app)?;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "macos"))]
     eframe::run_native(
         "SimplePresenter",
         options,
