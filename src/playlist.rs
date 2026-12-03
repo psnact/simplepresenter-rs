@@ -30,19 +30,101 @@ impl ItemType {
     }
 }
 
+fn string_or_default<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Value::deserialize(deserializer)?
+        .as_str()
+        .unwrap_or_default()
+        .to_string())
+}
+
+fn object_or_default<'de, D>(deserializer: D) -> Result<Map<String, Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Value::deserialize(deserializer)?
+        .as_object()
+        .cloned()
+        .unwrap_or_default())
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum MediaObsOverride {
+    /// OBS shows the same visual media as the projector.
+    #[default]
+    Original,
+    /// OBS shows another image/video while the projector keeps the original media.
+    Media(String),
+    /// OBS shows custom text using the OBS overlay text style.
+    Text(String),
+    /// OBS shows nothing while the projector keeps the original media.
+    Hidden,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Item {
     #[serde(rename = "type")]
     pub kind: ItemType,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "string_or_default")]
     pub title: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "string_or_default")]
     pub reference: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "object_or_default")]
     pub data: Map<String, Value>,
 }
 
 impl Item {
+    /// Per-playlist-item override for what the OBS overlay shows for media.
+    pub fn media_obs_override(&self) -> MediaObsOverride {
+        if self.kind != ItemType::Media {
+            return MediaObsOverride::Original;
+        }
+        let Some(obs) = self.data.get("obs").and_then(Value::as_object) else {
+            return MediaObsOverride::Original;
+        };
+        match obs.get("mode").and_then(Value::as_str).unwrap_or_default() {
+            "media" => obs
+                .get("media")
+                .and_then(Value::as_str)
+                .filter(|path| !path.trim().is_empty())
+                .map(|path| MediaObsOverride::Media(path.to_string()))
+                .unwrap_or_default(),
+            "text" => MediaObsOverride::Text(
+                obs.get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+            ),
+            "hidden" => MediaObsOverride::Hidden,
+            _ => MediaObsOverride::Original,
+        }
+    }
+
+    pub fn set_media_obs_override(&mut self, value: MediaObsOverride) {
+        if matches!(value, MediaObsOverride::Original) {
+            self.data.remove("obs");
+            return;
+        }
+        let mut obs = Map::new();
+        match value {
+            MediaObsOverride::Original => {}
+            MediaObsOverride::Media(path) => {
+                obs.insert("mode".into(), Value::String("media".into()));
+                obs.insert("media".into(), Value::String(path));
+            }
+            MediaObsOverride::Text(text) => {
+                obs.insert("mode".into(), Value::String("text".into()));
+                obs.insert("text".into(), Value::String(text));
+            }
+            MediaObsOverride::Hidden => {
+                obs.insert("mode".into(), Value::String("hidden".into()));
+            }
+        }
+        self.data.insert("obs".into(), Value::Object(obs));
+    }
+
     /// What lists show: the title (or the reference when there is none), never a file
     /// extension or a full path — media shows the bare file name, like the original.
     pub fn display_title(&self) -> String {
@@ -70,6 +152,8 @@ pub struct Playlist {
     pub version: String,
     #[serde(default)]
     pub items: Vec<Item>,
+    #[serde(default, flatten)]
+    pub extra: Map<String, Value>,
 }
 
 fn version() -> String {
@@ -96,9 +180,13 @@ impl Playlist {
                     .collect()
             })
             .unwrap_or_default();
+        let mut extra = raw.as_object().cloned().unwrap_or_default();
+        extra.remove("version");
+        extra.remove("items");
         Ok(Playlist {
             version: version(),
             items,
+            extra,
         })
     }
 
@@ -129,6 +217,53 @@ mod tests {
         let s = serde_json::to_string(&p).unwrap();
         assert!(s.contains("\"type\":\"youtube\""));
         assert_eq!(Playlist::parse(&s).unwrap(), p);
+    }
+
+    #[test]
+    fn malformed_item_fields_do_not_drop_items() {
+        let p = Playlist::parse(
+            r#"{"items":[{"type":"song","title":null,"reference":42,"data":null}]}"#,
+        )
+        .unwrap();
+        assert_eq!(p.items.len(), 1);
+        assert_eq!(p.items[0].kind, ItemType::Song);
+        assert!(p.items[0].data.is_empty());
+    }
+
+    #[test]
+    fn preserves_service_notes() {
+        let p = Playlist::parse(
+            r#"{"version":"1.0","items":[],"notes":{"currentPage":0,"pages":["notes"]}}"#,
+        )
+        .unwrap();
+        let s = serde_json::to_string(&p).unwrap();
+        assert!(s.contains("\"notes\""));
+        assert!(s.contains("\"pages\""));
+    }
+
+    #[test]
+    fn media_obs_override_round_trip() {
+        let mut item = Item {
+            kind: ItemType::Media,
+            title: "Opening".into(),
+            reference: "/media/opening.mp4".into(),
+            data: Default::default(),
+        };
+        assert_eq!(item.media_obs_override(), MediaObsOverride::Original);
+        item.set_media_obs_override(MediaObsOverride::Text("Welcome".into()));
+        assert_eq!(
+            item.media_obs_override(),
+            MediaObsOverride::Text("Welcome".into())
+        );
+        let encoded = serde_json::to_string(&item).unwrap();
+        assert!(encoded.contains("\"obs\""));
+        let decoded: Item = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(
+            decoded.media_obs_override(),
+            MediaObsOverride::Text("Welcome".into())
+        );
+        item.set_media_obs_override(MediaObsOverride::Original);
+        assert!(!item.data.contains_key("obs"));
     }
 
     #[test]

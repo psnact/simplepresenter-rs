@@ -16,7 +16,7 @@ use crate::bible::{self, Bible, Verse};
 use crate::canvas::{self, Content, Frame};
 use crate::fonts::{self, FontSet};
 use crate::paths;
-use crate::playlist::{Item, ItemType, Playlist};
+use crate::playlist::{Item, ItemType, MediaObsOverride, Playlist};
 use crate::settings::{BackgroundKind, OverlayConfig, Settings};
 use crate::songs::{self, SongLibrary};
 
@@ -89,6 +89,7 @@ struct HistoryEntry {
 
 pub struct App {
     settings: Settings,
+    startup_maximize_pending: bool,
     fonts: FontSet,
     bibles: Vec<PathBuf>,
     bible: Option<Bible>,
@@ -106,6 +107,8 @@ pub struct App {
     side_tab: SideTab,
     content: Content,
     source: Source,
+    /// OBS-only override for the currently live playlist media item.
+    live_media_obs: MediaObsOverride,
     black: bool,
     history: Vec<HistoryEntry>,
     history_types: [bool; 5],
@@ -116,6 +119,13 @@ pub struct App {
     media_folder: usize,
     media_folder_dialog: u8,
     media_folder_name: String,
+    media_rename: Option<PathBuf>,
+    media_rename_name: String,
+    media_obs_edit: Option<usize>,
+    media_obs_mode: u8,
+    media_obs_media: String,
+    media_obs_text: String,
+    media_obs_files: Vec<PathBuf>,
     projector_open: bool,
     projector_fullscreen: bool,
     projector_pos: Option<[f32; 2]>,
@@ -204,7 +214,7 @@ impl PlDrag {
                 );
                 Some(Item {
                     kind: ItemType::Media,
-                    title: media_display_name(path),
+                    title: self.label.clone(),
                     reference: path.to_string_lossy().into_owned(),
                     data,
                 })
@@ -262,6 +272,26 @@ fn paint_drag_tooltip(ctx: &egui::Context) {
     ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
 }
 
+fn playlist_arg() -> Option<PathBuf> {
+    std::env::args_os().skip(1).find_map(|arg| {
+        let arg = arg.to_string_lossy();
+        let arg = arg.trim().trim_matches('"');
+        if arg.is_empty() || arg.starts_with('-') {
+            return None;
+        }
+        let path = PathBuf::from(arg);
+        if path.is_file()
+            && path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("spp") || e.eq_ignore_ascii_case("service"))
+        {
+            Some(path)
+        } else {
+            None
+        }
+    })
+}
+
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> App {
         let fonts = fonts::install(&cc.egui_ctx);
@@ -286,6 +316,7 @@ impl App {
             side_tab: SideTab::History,
             content: Content::Empty,
             source: Source::None,
+            live_media_obs: MediaObsOverride::Original,
             black: false,
             history: Vec::new(),
             history_types: [true; 5],
@@ -296,6 +327,13 @@ impl App {
             media_folder: 0,
             media_folder_dialog: 0,
             media_folder_name: String::new(),
+            media_rename: None,
+            media_rename_name: String::new(),
+            media_obs_edit: None,
+            media_obs_mode: 0,
+            media_obs_media: String::new(),
+            media_obs_text: String::new(),
+            media_obs_files: Vec::new(),
             projector_open: false,
             projector_fullscreen: false,
             projector_pos: None,
@@ -348,6 +386,7 @@ impl App {
             update_found: None,
             saved_settings: String::new(),
             autosave_at: 0.0,
+            startup_maximize_pending: true,
             settings,
         };
         app.yt_pane.set_init_script(crate::browser::YT_MUTE_GUARD);
@@ -358,17 +397,8 @@ impl App {
             .position(|p| !def.is_empty() && p.to_string_lossy() == def)
             .unwrap_or(0);
         app.load_bible(idx);
-        let svc = app.settings.last_service.clone();
-        let opened = std::env::args_os().skip(1).map(PathBuf::from).find(|p| {
-            p.is_file()
-                && p.extension().is_some_and(|e| {
-                    e.eq_ignore_ascii_case("spp") || e.eq_ignore_ascii_case("service")
-                })
-        });
-        if let Some(p) = opened {
+        if let Some(p) = playlist_arg() {
             app.open_service(p);
-        } else if !svc.is_empty() && std::path::Path::new(&svc).exists() {
-            app.open_service(PathBuf::from(svc));
         }
         if let Some(e) = app.songs.errors.first() {
             app.status = e.clone();
@@ -419,6 +449,7 @@ impl App {
 
     fn set_live(&mut self, content: Content, source: Source, label: String) {
         self.black = false;
+        self.live_media_obs = MediaObsOverride::Original;
         if !matches!(content, Content::Video { .. }) {
             self.media.stop(media::LIVE);
         }
@@ -663,14 +694,26 @@ impl App {
     }
 
     fn project_media(&mut self, path: &str, label: String) {
+        self.project_media_with_obs(path, label, MediaObsOverride::Original);
+    }
+
+    fn project_media_with_obs(
+        &mut self,
+        path: &str,
+        label: String,
+        obs_override: MediaObsOverride,
+    ) {
         match media::kind_of(std::path::Path::new(path)) {
-            Some(media::Kind::Image) | None => self.set_live(
-                Content::Picture {
-                    key: path.to_string(),
-                },
-                Source::None,
-                label,
-            ),
+            Some(media::Kind::Image) | None => {
+                self.set_live(
+                    Content::Picture {
+                        key: path.to_string(),
+                    },
+                    Source::None,
+                    label,
+                );
+                self.live_media_obs = obs_override;
+            }
             Some(media::Kind::Video | media::Kind::Audio) => {
                 self.set_live(
                     Content::Video {
@@ -680,6 +723,7 @@ impl App {
                     Source::None,
                     label,
                 );
+                self.live_media_obs = obs_override;
                 match self
                     .media
                     .play(media::LIVE, path, self.media_loop, true, self.media_volume)
@@ -1287,13 +1331,8 @@ impl App {
                 }
             }
             ItemType::Media => {
-                let path = item
-                    .data
-                    .get("path")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or(&item.reference)
-                    .to_string();
-                self.project_media(&path, item.title.clone());
+                let path = media_item_path(&item).to_string();
+                self.project_media_with_obs(&path, item.title.clone(), item.media_obs_override());
             }
             ItemType::PowerPoint => {
                 self.tab = Tab::PowerPoint;
@@ -1324,15 +1363,26 @@ impl App {
         self.playlist_dirty = false;
     }
 
+    fn save_settings_now(&mut self) {
+        match self.settings.save() {
+            Ok(()) => {
+                if let Ok(text) = serde_json::to_string(&self.settings) {
+                    self.saved_settings = text;
+                }
+            }
+            Err(e) => self.status = e,
+        }
+    }
+
     fn open_service(&mut self, path: PathBuf) {
         match Playlist::load(&path) {
             Ok(p) => {
                 self.playlist = p;
                 self.status = format!("Opened {}", path.display());
-                self.settings.last_service = path.to_string_lossy().into_owned();
                 self.playlist_path = Some(path);
                 self.playlist_sel = None;
                 self.playlist_dirty = false;
+                self.save_settings_now();
             }
             Err(e) => self.status = e,
         }
@@ -1368,9 +1418,9 @@ impl App {
         match self.playlist.save(&path) {
             Ok(()) => {
                 self.status = format!("Saved {}", path.display());
-                self.settings.last_service = path.to_string_lossy().into_owned();
                 self.playlist_path = Some(path);
                 self.playlist_dirty = false;
+                self.save_settings_now();
             }
             Err(e) => self.status = e,
         }
@@ -2164,6 +2214,7 @@ impl App {
             (Some(k), _) => k == media::Kind::Audio,
         });
         files.sort();
+        let names: Vec<String> = files.iter().map(|f| self.media_name(f)).collect();
 
         let buttons_h = button_row_height(ui);
         let h = (ui.available_height() - buttons_h - 8.0).max(60.0);
@@ -2171,6 +2222,7 @@ impl App {
         let mut go = None;
         let mut add = None;
         let mut move_to = None;
+        let mut rename = None;
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
                 egui::vec2(list_w, h),
@@ -2180,8 +2232,7 @@ impl App {
                     if files.is_empty() {
                         ui.weak("No media yet. Use Add Media to copy pictures, videos or audio into the library.");
                     }
-                    for f in &files {
-                        let name = media_display_name(f);
+                    for (f, name) in files.iter().zip(&names) {
                         let b = egui::Button::selectable(
                             self.media_sel.as_ref() == Some(f),
                             name.as_str(),
@@ -2210,6 +2261,10 @@ impl App {
                             }
                             if ui.button("Project").clicked() {
                                 go = Some(f.clone());
+                                ui.close();
+                            }
+                            if ui.button("Rename...").clicked() {
+                                rename = Some(f.clone());
                                 ui.close();
                             }
                             if folders.len() > 1 {
@@ -2260,6 +2315,7 @@ impl App {
             ui,
             &[
                 ("Add Media", true),
+                ("Rename Media", sel.is_some()),
                 ("Delete Media", sel.is_some()),
                 ("Add to Playlist", sel.is_some()),
             ],
@@ -2293,20 +2349,28 @@ impl App {
                     }
                 }
             }
-            Some(1) => {
+            Some(1) => rename = sel.clone(),
+            Some(2) => {
                 if let Some(p) = sel.clone() {
                     if p.starts_with(paths::media_dir()) && std::fs::remove_file(&p).is_ok() {
+                        let key = p.to_string_lossy().into_owned();
+                        if self.settings.media_aliases.remove(&key).is_some() {
+                            self.save_settings_now();
+                        }
                         self.media_sel = None;
                         self.media.stop(media::PREVIEW);
                         self.status = format!("Deleted {}", p.display());
                     }
                 }
             }
-            Some(2) => add = sel.clone(),
+            Some(3) => add = sel.clone(),
             _ => {}
         }
+        if let Some(f) = rename {
+            self.begin_media_rename(f);
+        }
         if let Some(f) = go {
-            let label = media_display_name(&f);
+            let label = self.media_name(&f);
             self.project_media(&f.to_string_lossy(), label);
         }
         if let Some((src, fi)) = move_to {
@@ -2316,13 +2380,20 @@ impl App {
             ) {
                 let dest = dir.join(name);
                 if std::fs::rename(&src, &dest).is_ok() {
+                    let old_key = src.to_string_lossy().into_owned();
+                    if let Some(alias) = self.settings.media_aliases.remove(&old_key) {
+                        self.settings
+                            .media_aliases
+                            .insert(dest.to_string_lossy().into_owned(), alias);
+                        self.save_settings_now();
+                    }
                     self.media_sel = Some(dest);
                     self.media.stop(media::PREVIEW);
                 }
             }
         }
         if let Some(f) = add {
-            let name = media_display_name(&f);
+            let name = self.media_name(&f);
             let mut data = serde_json::Map::new();
             data.insert(
                 "path".into(),
@@ -2335,6 +2406,70 @@ impl App {
                 data,
             });
         }
+    }
+
+    fn media_name(&self, path: &std::path::Path) -> String {
+        let key = path.to_string_lossy().into_owned();
+        self.settings
+            .media_aliases
+            .get(&key)
+            .filter(|name| !name.trim().is_empty())
+            .cloned()
+            .unwrap_or_else(|| media_display_name(path))
+    }
+
+    fn migrate_media_folder_aliases(
+        &mut self,
+        old_dir: &std::path::Path,
+        new_dir: &std::path::Path,
+    ) {
+        let moves: Vec<(String, String, String)> = self
+            .settings
+            .media_aliases
+            .iter()
+            .filter_map(|(key, alias)| {
+                std::path::Path::new(key)
+                    .strip_prefix(old_dir)
+                    .ok()
+                    .map(|rel| {
+                        (
+                            key.clone(),
+                            new_dir.join(rel).to_string_lossy().into_owned(),
+                            alias.clone(),
+                        )
+                    })
+            })
+            .collect();
+        if moves.is_empty() {
+            return;
+        }
+        for (old_key, new_key, alias) in moves {
+            self.settings.media_aliases.remove(&old_key);
+            self.settings.media_aliases.insert(new_key, alias);
+        }
+        self.save_settings_now();
+    }
+
+    fn remove_media_folder_aliases(&mut self, dir: &std::path::Path) {
+        let keys: Vec<String> = self
+            .settings
+            .media_aliases
+            .keys()
+            .filter(|key| std::path::Path::new(key).starts_with(dir))
+            .cloned()
+            .collect();
+        if keys.is_empty() {
+            return;
+        }
+        for key in keys {
+            self.settings.media_aliases.remove(&key);
+        }
+        self.save_settings_now();
+    }
+
+    fn begin_media_rename(&mut self, path: PathBuf) {
+        self.media_rename_name = self.media_name(&path);
+        self.media_rename = Some(path);
     }
 
     fn media_folders() -> Vec<String> {
@@ -2494,7 +2629,10 @@ impl App {
                                 && let Some(cur) = &current
                                 && cur != &name
                             {
-                                if std::fs::rename(dir.join(cur), dir.join(&name)).is_ok() {
+                                let old_dir = dir.join(cur);
+                                let new_dir = dir.join(&name);
+                                if std::fs::rename(&old_dir, &new_dir).is_ok() {
+                                    self.migrate_media_folder_aliases(&old_dir, &new_dir);
                                     self.media_folder = Self::media_folders()
                                         .iter()
                                         .position(|f| f == &name)
@@ -2506,7 +2644,9 @@ impl App {
                         }
                         _ => {
                             if let Some(cur) = &current {
-                                if std::fs::remove_dir_all(dir.join(cur)).is_ok() {
+                                let folder_dir = dir.join(cur);
+                                if std::fs::remove_dir_all(&folder_dir).is_ok() {
+                                    self.remove_media_folder_aliases(&folder_dir);
                                     self.media_folder = 0;
                                     self.media_sel = None;
                                     self.media.stop(media::PREVIEW);
@@ -2527,6 +2667,246 @@ impl App {
         });
         if done {
             self.media_folder_dialog = 0;
+        }
+    }
+
+    fn media_rename_window(&mut self, ctx: &egui::Context) {
+        let Some(path) = self.media_rename.clone() else {
+            return;
+        };
+        let mut open = true;
+        let mut done = false;
+        egui::Window::new("Rename Media")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label("Display name (the file on disk is not renamed):");
+                ui.horizontal(|ui| {
+                    ui.label("Name:");
+                    ui.text_edit_singleline(&mut self.media_rename_name);
+                });
+                ui.weak(format!("File: {}", media_display_name(&path)));
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
+                        let key = path.to_string_lossy().into_owned();
+                        let name = self.media_rename_name.trim().to_string();
+                        if name.is_empty() {
+                            self.settings.media_aliases.remove(&key);
+                        } else {
+                            self.settings.media_aliases.insert(key, name);
+                        }
+                        self.save_settings_now();
+                        self.status = format!("Renamed to {}", self.media_name(&path));
+                        done = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        done = true;
+                    }
+                });
+            });
+        if !open || done {
+            self.media_rename = None;
+        }
+    }
+
+    fn media_visual_files() -> Vec<PathBuf> {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(paths::media_dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .collect();
+        for folder in Self::media_folders() {
+            files.extend(
+                std::fs::read_dir(paths::media_dir().join(folder))
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.is_file()),
+            );
+        }
+        files.retain(|p| {
+            matches!(
+                media::kind_of(p),
+                Some(media::Kind::Image | media::Kind::Video)
+            )
+        });
+        files.sort();
+        files.dedup();
+        files
+    }
+
+    fn begin_media_obs_edit(&mut self, index: usize) {
+        let Some(item) = self.playlist.items.get(index) else {
+            return;
+        };
+        if item.kind != ItemType::Media {
+            return;
+        }
+        let original_path = media_item_path(item).to_string();
+        let value = item.media_obs_override();
+        self.media_obs_mode = match &value {
+            MediaObsOverride::Original => 0,
+            MediaObsOverride::Media(_) => 1,
+            MediaObsOverride::Text(_) => 2,
+            MediaObsOverride::Hidden => 3,
+        };
+        self.media_obs_files = Self::media_visual_files();
+        self.media_obs_media = match &value {
+            MediaObsOverride::Media(path) => path.clone(),
+            _ if matches!(
+                media::kind_of(std::path::Path::new(&original_path)),
+                Some(media::Kind::Image | media::Kind::Video)
+            ) =>
+            {
+                original_path
+            }
+            _ => self
+                .media_obs_files
+                .first()
+                .map(|path| path.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        };
+        self.media_obs_text = match &value {
+            MediaObsOverride::Text(text) => text.clone(),
+            _ => item.display_title(),
+        };
+        self.media_obs_edit = Some(index);
+    }
+
+    fn refresh_live_media_obs(&mut self, index: usize) {
+        if self.playlist_sel != Some(index) {
+            return;
+        }
+        let Some(item) = self.playlist.items.get(index) else {
+            return;
+        };
+        let path = media_item_path(item);
+        let live = match &self.content {
+            Content::Picture { key } => key == path,
+            Content::Video {
+                path: live_path, ..
+            } => live_path == path,
+            _ => false,
+        };
+        if live {
+            let value = item.media_obs_override();
+            self.live_media_obs = value;
+        }
+    }
+
+    fn media_obs_window(&mut self, ctx: &egui::Context) {
+        let Some(index) = self.media_obs_edit else {
+            return;
+        };
+        if index >= self.playlist.items.len() {
+            self.media_obs_edit = None;
+            return;
+        }
+        let title = self.playlist.items[index].display_title();
+        let choices: Vec<(String, String)> = self
+            .media_obs_files
+            .iter()
+            .map(|path| (path.to_string_lossy().into_owned(), self.media_name(path)))
+            .collect();
+        let selected_label = choices
+            .iter()
+            .find(|(path, _)| path == &self.media_obs_media)
+            .map(|(_, label)| label.clone())
+            .unwrap_or_else(|| {
+                if self.media_obs_media.is_empty() {
+                    "Choose media".to_string()
+                } else {
+                    media_display_name(std::path::Path::new(&self.media_obs_media))
+                }
+            });
+        let mut open = true;
+        let mut done = false;
+        let mut save = false;
+        egui::Window::new("OBS Overlay for Media")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.label(format!("Playlist item: {title}"));
+                ui.weak("The projector keeps showing the original media. Choose what OBS shows:");
+                ui.add_space(4.0);
+                ui.radio_value(&mut self.media_obs_mode, 0, "Original media");
+                ui.radio_value(&mut self.media_obs_mode, 1, "Different media");
+                ui.add_enabled_ui(self.media_obs_mode == 1, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        egui::ComboBox::from_id_salt("obs_media_choice")
+                            .selected_text(&selected_label)
+                            .width(300.0)
+                            .show_ui(ui, |ui| {
+                                for (path, label) in &choices {
+                                    if ui
+                                        .selectable_label(self.media_obs_media == *path, label)
+                                        .clicked()
+                                    {
+                                        self.media_obs_media = path.clone();
+                                    }
+                                }
+                            });
+                    });
+                    if choices.is_empty() {
+                        ui.weak("No image or video files are available in the media library.");
+                    }
+                });
+                ui.radio_value(&mut self.media_obs_mode, 2, "Custom text");
+                ui.add_enabled_ui(self.media_obs_mode == 2, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        ui.add(
+                            egui::TextEdit::multiline(&mut self.media_obs_text)
+                                .desired_width(330.0)
+                                .desired_rows(4),
+                        );
+                    });
+                    ui.horizontal(|ui| {
+                        ui.add_space(18.0);
+                        ui.weak("Uses Media Text Formatting from Settings → OBS Overlay.");
+                    });
+                });
+                ui.radio_value(&mut self.media_obs_mode, 3, "Hide in OBS");
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("OK").clicked() {
+                        save = true;
+                    }
+                    if ui.button("Cancel").clicked() {
+                        done = true;
+                    }
+                });
+            });
+        if save {
+            let value = match self.media_obs_mode {
+                1 if !self.media_obs_media.trim().is_empty() => {
+                    MediaObsOverride::Media(self.media_obs_media.trim().to_string())
+                }
+                2 => MediaObsOverride::Text(self.media_obs_text.trim().to_string()),
+                3 => MediaObsOverride::Hidden,
+                _ => MediaObsOverride::Original,
+            };
+            let mut saved_title = title.clone();
+            if let Some(item) = self.playlist.items.get_mut(index) {
+                saved_title = item.display_title();
+                item.set_media_obs_override(value);
+                self.playlist_dirty = true;
+            }
+            self.refresh_live_media_obs(index);
+            self.status = format!("OBS overlay updated for {saved_title}");
+            done = true;
+        }
+        if !open || done {
+            self.media_obs_edit = None;
         }
     }
 
@@ -2620,6 +3000,7 @@ impl App {
         let list_h = ui.available_height() - button_row_height(ui);
         let mut activate = None;
         let mut select = None;
+        let mut obs_edit = None;
         let mut drop_to = None;
         let mut drop_media = None;
         let (list_resp, append_drag) = ui.dnd_drop_zone::<PlDrag, _>(egui::Frame::new(), |ui| {
@@ -2630,6 +3011,16 @@ impl App {
                     }
                     let title = it.display_title();
                     let video = media_item_is_video(it);
+                    let obs_badge = if it.kind == ItemType::Media {
+                        match it.media_obs_override() {
+                            MediaObsOverride::Original => None,
+                            MediaObsOverride::Media(_) => Some("ALT"),
+                            MediaObsOverride::Text(_) => Some("TEXT"),
+                            MediaObsOverride::Hidden => Some("OFF"),
+                        }
+                    } else {
+                        None
+                    };
                     let selected = self.playlist_sel == Some(i);
                     let width = ui.available_width();
                     let row_h = (ui.text_style_height(&egui::TextStyle::Body)
@@ -2695,7 +3086,9 @@ impl App {
                         video,
                         visuals.text_color(),
                     );
-                    let text_w = (rect.width() - 32.0).max(10.0);
+                    let text_w =
+                        (rect.width() - 32.0 - if obs_badge.is_some() { 38.0 } else { 0.0 })
+                            .max(10.0);
                     let mut job = egui::text::LayoutJob::single_section(
                         title.clone(),
                         egui::TextFormat {
@@ -2713,6 +3106,37 @@ impl App {
                         rect.center().y - galley.size().y / 2.0,
                     );
                     ui.painter().galley(text_pos, galley, visuals.text_color());
+                    if let Some(label) = obs_badge {
+                        let w = if label == "TEXT" { 34.0 } else { 28.0 };
+                        let badge = egui::Rect::from_center_size(
+                            egui::pos2(rect.right() - w / 2.0 - 5.0, rect.center().y),
+                            egui::vec2(w, 15.0),
+                        );
+                        let fill = if label == "OFF" {
+                            visuals.widgets.inactive.weak_bg_fill
+                        } else {
+                            visuals.selection.bg_fill
+                        };
+                        ui.painter().rect_filled(badge, 7.0, fill);
+                        ui.painter().text(
+                            badge.center(),
+                            egui::Align2::CENTER_CENTER,
+                            label,
+                            egui::FontId::proportional(9.0),
+                            Color32::WHITE,
+                        );
+                    }
+                    if it.kind == ItemType::Media {
+                        if resp.secondary_clicked() {
+                            select = Some(i);
+                        }
+                        resp.context_menu(|ui| {
+                            if ui.button("OBS Overlay...").clicked() {
+                                obs_edit = Some(i);
+                                ui.close();
+                            }
+                        });
+                    }
                     if resp.double_clicked() {
                         activate = Some(i);
                     } else if resp.clicked() {
@@ -2762,8 +3186,14 @@ impl App {
         if let Some(i) = activate {
             self.activate_item(i);
         }
+        if let Some(i) = obs_edit {
+            self.begin_media_obs_edit(i);
+        }
         let len = self.playlist.items.len();
         let sel = self.playlist_sel.filter(|&i| i < len);
+        let sel_media = sel
+            .and_then(|i| self.playlist.items.get(i))
+            .is_some_and(|it| it.kind == ItemType::Media);
         match (
             button_row(
                 ui,
@@ -2771,6 +3201,7 @@ impl App {
                     ("Remove", sel.is_some()),
                     ("Move Up", sel.is_some_and(|i| i > 0)),
                     ("Move Down", sel.is_some_and(|i| i + 1 < len)),
+                    ("OBS...", sel_media),
                 ],
             ),
             sel,
@@ -2790,6 +3221,7 @@ impl App {
                 self.playlist_sel = Some(i + 1);
                 self.playlist_dirty = true;
             }
+            (Some(3), Some(i)) => self.begin_media_obs_edit(i),
             _ => {}
         }
     }
@@ -3409,6 +3841,9 @@ impl App {
                         if sui::launcher(ui, "Text Formatting", "Text Formatting Settings...", "Configure fonts, colors, shadows, outlines, and highlights for text.") {
                             self.style_dialog = 4;
                         }
+                        if sui::launcher(ui, "Media Text Formatting", "Media Text Formatting Settings...", "Configure fonts, colors, shadows, outlines, and highlights for playlist media custom text.") {
+                            self.style_dialog = 6;
+                        }
                         if sui::launcher(ui, "Bible Reference Formatting", "Bible Reference Formatting Settings...", "Configure fonts, colors, shadows, outlines, and highlights for Bible references.") {
                             self.style_dialog = 5;
                         }
@@ -3524,6 +3959,7 @@ impl App {
             3 => "Bible Reference Format",
             4 => "OBS Text Formatting",
             5 => "OBS Bible Reference Formatting",
+            6 => "OBS Media Text Formatting",
             _ => return,
         };
         let mut open = true;
@@ -3541,6 +3977,7 @@ impl App {
                     2 => sui::bible_text(ui, &mut self.settings.bible_overlay, &self.fonts.families),
                     4 => sui::obs_text(ui, &mut self.settings.obs_overlay, &self.fonts.families),
                     5 => sui::obs_reference(ui, &mut self.settings.obs_overlay, &self.fonts.families),
+                    6 => sui::obs_text(ui, &mut self.settings.media_text_overlay, &self.fonts.families),
                     _ => {
                         if ui.button("Import Bible XML...").clicked() {
                             import = true;
@@ -3608,6 +4045,11 @@ impl App {
                             o.reference_pos = dd.reference_pos;
                             o.reference_spacing = dd.reference_spacing;
                             o.display_version = dd.display_version;
+                        }
+                        6 => {
+                            let o = &mut self.settings.media_text_overlay;
+                            o.text = d.media_text_overlay.text;
+                            o.line_spacing = d.media_text_overlay.line_spacing;
                         }
                         _ => {
                             let o = &mut self.settings.bible_overlay;
@@ -3747,34 +4189,176 @@ fn rtl_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerRespons
     ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), add)
 }
 
+#[derive(Clone, Copy)]
+struct PillSlide {
+    start: f64,
+    from_x: f32,
+    from_w: f32,
+    to_x: f32,
+    to_w: f32,
+}
+
+impl PillSlide {
+    fn at(&self, now: f64) -> (f32, f32, f32) {
+        let t = ((now - self.start) / 0.18).clamp(0.0, 1.0) as f32;
+        let ease = 1.0 - (1.0 - t).powi(3);
+        (
+            self.from_x + (self.to_x - self.from_x) * ease,
+            self.from_w + (self.to_w - self.from_w) * ease,
+            t,
+        )
+    }
+}
+
 /// Rounded tab buttons like the Qt app's tab bars (black when selected).
 fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &str)]) {
     let dark = ui.visuals().dark_mode;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        ui.spacing_mut().button_padding = egui::vec2(14.0, 4.0);
-        for (v, label) in items {
-            let sel = *current == *v;
-            let (fill, fg) = match (sel, dark) {
-                (true, _) => (crate::theme::accent(dark), Color32::WHITE),
-                (false, false) => (Color32::WHITE, Color32::from_gray(70)),
-                (false, true) => (Color32::from_rgb(42, 46, 55), Color32::from_gray(210)),
-            };
-            let stroke = if sel {
-                egui::Stroke::NONE
-            } else {
-                ui.visuals().widgets.noninteractive.bg_stroke
-            };
-            let b = egui::Button::new(RichText::new(*label).color(fg).size(13.0))
-                .fill(fill)
-                .stroke(stroke)
-                .corner_radius(14.0)
-                .min_size(egui::vec2(60.0, 28.0));
-            if ui.add(b).clicked() {
-                *current = *v;
-            }
-        }
+    let accent = crate::theme::accent(dark);
+    let font = egui::FontId::proportional(13.0);
+    let pad = 2.0;
+    let gap = 2.0;
+    let inner_h = 26.0;
+    let widths: Vec<f32> = ui.ctx().fonts_mut(|f| {
+        items
+            .iter()
+            .map(|(_, label)| {
+                (f.layout_no_wrap((*label).to_string(), font.clone(), Color32::WHITE)
+                    .size()
+                    .x
+                    + 28.0)
+                    .max(56.0)
+            })
+            .collect()
     });
+    let total_w =
+        widths.iter().sum::<f32>() + gap * widths.len().saturating_sub(1) as f32 + pad * 2.0;
+    let (track, _) = ui.allocate_exact_size(
+        egui::vec2(total_w, inner_h + pad * 2.0),
+        egui::Sense::hover(),
+    );
+    let rounding = track.height() / 2.0;
+    ui.painter()
+        .rect_filled(track, rounding, ui.visuals().extreme_bg_color);
+    ui.painter().rect_stroke(
+        track,
+        rounding,
+        ui.visuals().widgets.noninteractive.bg_stroke,
+        egui::StrokeKind::Inside,
+    );
+
+    let mut x = track.left() + pad;
+    let rects: Vec<egui::Rect> = widths
+        .iter()
+        .map(|width| {
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(x, track.top() + pad),
+                egui::vec2(*width, inner_h),
+            );
+            x += *width + gap;
+            rect
+        })
+        .collect();
+    let key = items
+        .iter()
+        .map(|(_, label)| *label)
+        .collect::<Vec<_>>()
+        .join("|");
+    let strip_id = ui.id().with(("pill_tabs", key));
+    let mut responses = Vec::with_capacity(items.len());
+    for (i, ((v, label), rect)) in items.iter().zip(&rects).enumerate() {
+        let resp = ui.interact(
+            *rect,
+            strip_id.with(("tab", i, label)),
+            egui::Sense::click(),
+        );
+        if resp.clicked() {
+            *current = *v;
+        }
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        responses.push(resp);
+    }
+    let sel_idx = items.iter().position(|(v, _)| *v == *current).unwrap_or(0);
+    let target = rects[sel_idx];
+    let now = ui.input(|i| i.time);
+    let anim_id = strip_id.with("slide");
+    let mut slide = ui
+        .ctx()
+        .data(|d| d.get_temp::<PillSlide>(anim_id))
+        .unwrap_or(PillSlide {
+            start: now - 1.0,
+            from_x: target.left(),
+            from_w: target.width(),
+            to_x: target.left(),
+            to_w: target.width(),
+        });
+    if slide.to_x != target.left() || slide.to_w != target.width() {
+        let (cur_x, cur_w, _) = slide.at(now);
+        slide = PillSlide {
+            start: now,
+            from_x: cur_x,
+            from_w: cur_w,
+            to_x: target.left(),
+            to_w: target.width(),
+        };
+    }
+    let (slide_x, slide_w, progress) = slide.at(now);
+    if progress < 1.0 {
+        ui.ctx().request_repaint();
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(anim_id, slide));
+    let highlight = egui::Rect::from_min_size(
+        egui::pos2(slide_x, target.top()),
+        egui::vec2(slide_w, inner_h),
+    );
+
+    for (i, (rect, resp)) in rects.iter().zip(&responses).enumerate() {
+        if i == sel_idx {
+            continue;
+        }
+        let fill = if resp.is_pointer_button_down_on() {
+            ui.visuals().widgets.active.weak_bg_fill
+        } else if resp.hovered() {
+            ui.visuals().widgets.hovered.weak_bg_fill
+        } else {
+            Color32::TRANSPARENT
+        };
+        if fill != Color32::TRANSPARENT {
+            ui.painter().rect_filled(*rect, rect.height() / 2.0, fill);
+        }
+    }
+    let selected_down = responses[sel_idx].is_pointer_button_down_on();
+    let highlight_fill = if selected_down {
+        accent.gamma_multiply(0.75)
+    } else {
+        accent
+    };
+    ui.painter()
+        .rect_filled(highlight, highlight.height() / 2.0, highlight_fill);
+
+    for (((_, label), rect), resp) in items.iter().zip(&rects).zip(&responses) {
+        let overlap = (rect.right().min(highlight.right()) - rect.left().max(highlight.left()))
+            .max(0.0)
+            / rect.width().max(1.0);
+        let base = if resp.hovered() {
+            ui.visuals().widgets.inactive.fg_stroke.color
+        } else {
+            ui.visuals()
+                .widgets
+                .inactive
+                .fg_stroke
+                .color
+                .gamma_multiply(0.72)
+        };
+        ui.painter().text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            *label,
+            font.clone(),
+            base.lerp_to_gamma(Color32::WHITE, overlap.clamp(0.0, 1.0)),
+        );
+    }
 }
 
 /// A selectable, left-aligned, wrapping list row filling the width.
@@ -3864,15 +4448,18 @@ fn media_display_name(p: &std::path::Path) -> String {
         .unwrap_or_default()
 }
 
+fn media_item_path(it: &Item) -> &str {
+    it.data
+        .get("path")
+        .and_then(|v| v.as_str())
+        .filter(|path| !path.is_empty())
+        .unwrap_or(&it.reference)
+}
+
 /// Whether a playlist media item is a video (for its icon), from its stored path.
 fn media_item_is_video(it: &Item) -> bool {
     matches!(
-        media::kind_of(std::path::Path::new(
-            it.data
-                .get("path")
-                .and_then(|v| v.as_str())
-                .unwrap_or(&it.reference),
-        )),
+        media::kind_of(std::path::Path::new(media_item_path(it))),
         Some(media::Kind::Video)
     )
 }
@@ -3980,14 +4567,7 @@ fn paint_item_icon(p: &egui::Painter, rect: egui::Rect, kind: ItemType, video: b
 }
 
 fn playlist_filter_matches(filter: usize, it: &Item) -> bool {
-    let media_kind = || {
-        media::kind_of(std::path::Path::new(
-            it.data
-                .get("path")
-                .and_then(|v| v.as_str())
-                .unwrap_or(&it.reference),
-        ))
-    };
+    let media_kind = || media::kind_of(std::path::Path::new(media_item_path(it)));
     match filter {
         1 => matches!(it.kind, ItemType::Bible),
         2 => matches!(it.kind, ItemType::Song),
@@ -4053,35 +4633,37 @@ fn fill_text(ui: &mut Ui, text: &mut String, hint: &str, trailing: bool) -> (egu
             egui::pos2(btn_x, r.rect.center().y),
             egui::vec2(20.0, 15.0),
         );
-        let resp = ui.interact(btn_rect, r.id.with("clear"), egui::Sense::click());
+        let resp = ui
+            .interact(btn_rect, r.id.with("clear"), egui::Sense::click())
+            .on_hover_text("Clear");
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
         let widgets = &ui.visuals().widgets;
-        let (bg, fg) = if resp.hovered() {
-            (widgets.hovered.bg_fill, widgets.hovered.fg_stroke.color)
+        let accent = crate::theme::accent(ui.visuals().dark_mode);
+        let down = resp.is_pointer_button_down_on();
+        let (bg, outline, fg) = if down {
+            (accent.gamma_multiply(0.72), accent, Color32::WHITE)
+        } else if resp.hovered() {
+            (accent, accent, Color32::WHITE)
         } else {
             (
                 widgets.inactive.bg_fill,
-                widgets.noninteractive.fg_stroke.color,
+                widgets.inactive.bg_stroke.color,
+                widgets.noninteractive.fg_stroke.color.gamma_multiply(0.78),
             )
         };
-        // Tag/backspace-shaped outline: a rounded box with a point on the left.
-        let rr = btn_rect;
-        let pts = vec![
-            egui::pos2(rr.left(), rr.center().y),
-            egui::pos2(rr.left() + 6.0, rr.top() + 1.0),
-            egui::pos2(rr.right() - 4.0, rr.top() + 1.0),
-            egui::pos2(rr.right() - 1.0, rr.top() + 4.0),
-            egui::pos2(rr.right() - 1.0, rr.bottom() - 4.0),
-            egui::pos2(rr.right() - 4.0, rr.bottom() - 1.0),
-            egui::pos2(rr.left() + 6.0, rr.bottom() - 1.0),
-        ];
-        ui.painter().rect_filled(rr, 3.0, bg);
-        ui.painter().add(egui::epaint::PathShape::closed_line(
-            pts,
-            egui::Stroke::new(1.5, fg),
-        ));
+        let rounding = btn_rect.height() / 2.0;
+        ui.painter().rect_filled(btn_rect, rounding, bg);
+        ui.painter().rect_stroke(
+            btn_rect,
+            rounding,
+            egui::Stroke::new(1.0, outline),
+            egui::StrokeKind::Inside,
+        );
         let c = egui::pos2(btn_rect.center().x + 2.0, btn_rect.center().y);
         let a = 3.0;
-        let stroke = egui::Stroke::new(1.5, fg);
+        let stroke = egui::Stroke::new(if resp.hovered() { 1.8 } else { 1.4 }, fg);
         ui.painter().line_segment(
             [egui::pos2(c.x - a, c.y - a), egui::pos2(c.x + a, c.y + a)],
             stroke,
@@ -4101,6 +4683,10 @@ fn fill_text(ui: &mut Ui, text: &mut String, hint: &str, trailing: bool) -> (egu
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.startup_maximize_pending {
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
+            self.startup_maximize_pending = false;
+        }
         self.shortcuts(ctx);
         self.handle_dropped_files(ctx);
         paint_drag_tooltip(ctx);
@@ -4195,6 +4781,8 @@ impl eframe::App for App {
         self.projector(&ctx);
         self.settings_window(&ctx);
         self.media_folder_windows(&ctx);
+        self.media_rename_window(&ctx);
+        self.media_obs_window(&ctx);
         self.song_editor_window(&ctx);
         self.medley_window(&ctx);
         self.update_window(&ctx);

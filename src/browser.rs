@@ -190,7 +190,7 @@ impl PlayerHttp {
 #[cfg(any(windows, target_os = "macos"))]
 mod imp {
     use wry::dpi::{PhysicalPosition, PhysicalSize};
-    use wry::{Rect, WebView, WebViewBuilder};
+    use wry::{Rect, WebContext, WebView, WebViewBuilder};
 
     #[derive(Default)]
     pub struct WebPane {
@@ -198,6 +198,7 @@ mod imp {
         loaded: String,
         visible: bool,
         init_script: Option<String>,
+        web_context: Option<WebContext>,
         pub error: Option<String>,
     }
 
@@ -231,7 +232,15 @@ mod imp {
                     if self.error.is_some() {
                         return;
                     }
-                    let mut b = WebViewBuilder::new()
+                    let kind = if std::env::args().nth(1).as_deref() == Some("--youtube-player") {
+                        "player"
+                    } else {
+                        "main"
+                    };
+                    let data_dir = crate::paths::data_dir().join("webview").join(kind);
+                    let _ = std::fs::create_dir_all(&data_dir);
+                    let mut web_context = WebContext::new(Some(data_dir));
+                    let mut b = WebViewBuilder::new_with_web_context(&mut web_context)
                         .with_bounds(bounds(rect, ppp))
                         .with_url(url)
                         .with_autoplay(true)
@@ -242,6 +251,7 @@ mod imp {
                     match b.build_as_child(frame) {
                         Ok(v) => {
                             self.view = Some(v);
+                            self.web_context = Some(web_context);
                             self.loaded = url.to_string();
                             self.visible = true;
                         }

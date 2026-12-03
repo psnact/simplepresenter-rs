@@ -32,6 +32,23 @@ fn file_name(path: &str) -> String {
         .unwrap_or_else(|| path.to_string())
 }
 
+fn media_obs_output(
+    original_path: &str,
+    original_visual: bool,
+    value: &MediaObsOverride,
+) -> (Option<String>, Option<String>, bool) {
+    match value {
+        MediaObsOverride::Original => (
+            original_visual.then(|| original_path.to_string()),
+            None,
+            true,
+        ),
+        MediaObsOverride::Media(path) => (Some(path.clone()), None, path == original_path),
+        MediaObsOverride::Text(text) => (None, Some(text.clone()), false),
+        MediaObsOverride::Hidden => (None, None, false),
+    }
+}
+
 impl App {
     pub(super) fn start_server(&mut self) {
         self.server = None;
@@ -85,6 +102,7 @@ impl App {
 
     fn publish(&mut self, server: &Server) {
         let (mut d, mut media_path) = (server::Data::default(), String::new());
+        let mut media_sync = true;
         match &self.content {
             Content::Bible { text, reference } => {
                 d.reference = crate::canvas::reference_text(
@@ -99,11 +117,37 @@ impl App {
                 d.text = server::bracket_plain(text);
                 d.text_html = server::bracket_html(text);
             }
-            Content::Picture { key } => media_path = key.clone(),
+            Content::Picture { key } => {
+                let (visual, text, sync) = media_obs_output(key, true, &self.live_media_obs);
+                media_sync = sync;
+                if let Some(path) = visual
+                    && media::kind_of(std::path::Path::new(&path)) != Some(media::Kind::Audio)
+                {
+                    d.media_is_video =
+                        media::kind_of(std::path::Path::new(&path)) == Some(media::Kind::Video);
+                    media_path = path;
+                }
+                if let Some(text) = text {
+                    d.text = server::bracket_plain(&text);
+                    d.text_html = server::bracket_html(&text);
+                }
+            }
             Content::Video { path, .. } => {
-                if media::kind_of(std::path::Path::new(path)) == Some(media::Kind::Video) {
-                    media_path = path.clone();
-                    d.media_is_video = true;
+                let original_visual =
+                    media::kind_of(std::path::Path::new(path)) == Some(media::Kind::Video);
+                let (visual, text, sync) =
+                    media_obs_output(path, original_visual, &self.live_media_obs);
+                media_sync = sync;
+                if let Some(path) = visual
+                    && media::kind_of(std::path::Path::new(&path)) != Some(media::Kind::Audio)
+                {
+                    d.media_is_video =
+                        media::kind_of(std::path::Path::new(&path)) == Some(media::Kind::Video);
+                    media_path = path;
+                }
+                if let Some(text) = text {
+                    d.text = server::bracket_plain(&text);
+                    d.text_html = server::bracket_html(&text);
                 }
             }
             Content::YouTube { url, .. } => {
@@ -122,6 +166,7 @@ impl App {
             .filter(|_| matches!(self.content, Content::Video { .. }));
         d.has_media = !media_path.is_empty();
         d.media_timestamp = self.server_media_ts;
+        d.media_sync = media_sync;
         if let Some(st) = &st {
             d.media_playing = matches!(
                 st.state,
@@ -133,12 +178,18 @@ impl App {
         d.media_fullscreen = self.media_fullscreen;
         let mut cfg = self.overlay();
         let obs = &self.settings.obs_overlay;
-        cfg.text = obs.text.clone();
+        let media_text_active = matches!(self.live_media_obs, MediaObsOverride::Text(_));
+        let text_cfg = if media_text_active {
+            &self.settings.media_text_overlay
+        } else {
+            obs
+        };
+        cfg.text = text_cfg.text.clone();
         cfg.reference = obs.reference.clone();
         cfg.reference_pos = obs.reference_pos;
         cfg.reference_spacing = obs.reference_spacing;
         cfg.display_version = obs.display_version;
-        cfg.line_spacing = obs.line_spacing;
+        cfg.line_spacing = text_cfg.line_spacing;
         if self.server_style.as_ref() != Some(&cfg) {
             self.server_style = Some(cfg.clone());
             self.server_style_version += 1;

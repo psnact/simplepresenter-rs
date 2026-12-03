@@ -24,6 +24,7 @@ OutputDir=..\dist
 OutputBaseFilename=SimplePresenter-Setup
 Compression=lzma2
 SolidCompression=yes
+ChangesAssociations=yes
 DisableDirPage=auto
 CloseApplications=yes
 SetupIconFile=Logo.ico
@@ -53,7 +54,7 @@ Type: filesandordirs; Name: "{app}\translations"
 Type: filesandordirs; Name: "{app}\resources"
 
 [Files]
-Source: "..\dist\SimplePresenter\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\dist\SimplePresenter\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "\SimplePresenter.exe.WebView2\*,SimplePresenter.exe.WebView2\*"
 Source: "Logo.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]

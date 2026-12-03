@@ -42,9 +42,13 @@ function render(d) {
   }
   [video, img].forEach(function (el) { el.classList.toggle('full', !!d.mediaFullscreen); el.classList.toggle('card', !d.mediaFullscreen); });
   if (d.hasMedia && d.mediaIsVideo) {
-    if (Math.abs(video.currentTime * 1000 - d.mediaPositionMs) > 600) video.currentTime = d.mediaPositionMs / 1000;
-    if (d.mediaPlaying && video.paused) video.play().catch(function () {});
-    if (!d.mediaPlaying && !video.paused) video.pause();
+    if (d.mediaSync) {
+      if (Math.abs(video.currentTime * 1000 - d.mediaPositionMs) > 600) video.currentTime = d.mediaPositionMs / 1000;
+      if (d.mediaPlaying && video.paused) video.play().catch(function () {});
+      if (!d.mediaPlaying && !video.paused) video.pause();
+    } else if (video.paused) {
+      video.play().catch(function () {});
+    }
   }
   if (d.styleVersion !== undefined && d.styleVersion !== cssVersion) {
     cssVersion = d.styleVersion;

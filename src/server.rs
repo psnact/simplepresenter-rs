@@ -33,6 +33,8 @@ pub struct Data {
     pub media_timestamp: i64,
     pub media_playing: bool,
     pub media_position_ms: i64,
+    /// Whether the overlay video should mirror the projector player's position/pause state.
+    pub media_sync: bool,
     pub refresh_timestamp: i64,
     #[serde(rename = "hasYouTube")]
     pub has_youtube: bool,
@@ -628,6 +630,7 @@ mod tests {
             "hasYouTube",
             "youTubeUrl",
             "mediaFullscreen",
+            "mediaSync",
         ] {
             assert!(v.get(k).is_some(), "{k}");
         }

@@ -206,7 +206,7 @@ pub struct Settings {
     pub last_bible: String,
     /// "" = Automatic (first available).
     pub default_bible: String,
-    pub last_service: String,
+    pub media_aliases: std::collections::HashMap<String, String>,
     pub projector_monitor: usize,
     pub output_size: [u32; 2],
     pub overlay_server_enabled: bool,
@@ -218,9 +218,29 @@ pub struct Settings {
     pub ui_scale: f32,
     pub separate_backgrounds: bool,
     pub obs_overlay: OverlayConfig,
+    /// Formatting for playlist media items whose OBS override is custom text.
+    pub media_text_overlay: OverlayConfig,
     pub obs_canvas: [u32; 2],
     pub pause_video_in_preview: bool,
     pub show_background_in_preview: bool,
+}
+
+fn default_obs_overlay() -> OverlayConfig {
+    let d = OverlayConfig::default();
+    OverlayConfig {
+        text: TextStyle {
+            size: 42.0,
+            bold: true,
+            highlight: false,
+            ..d.text
+        },
+        reference: TextStyle {
+            size: 28.0,
+            italic: true,
+            ..d.reference
+        },
+        ..d
+    }
 }
 
 impl Default for Settings {
@@ -234,7 +254,7 @@ impl Default for Settings {
             },
             last_bible: String::new(),
             default_bible: String::new(),
-            last_service: String::new(),
+            media_aliases: std::collections::HashMap::new(),
             projector_monitor: 0,
             output_size: [1920, 1080],
             overlay_server_enabled: true,
@@ -245,23 +265,8 @@ impl Default for Settings {
             check_updates: true,
             ui_scale: 1.0,
             separate_backgrounds: true,
-            obs_overlay: {
-                let d = OverlayConfig::default();
-                OverlayConfig {
-                    text: TextStyle {
-                        size: 42.0,
-                        bold: true,
-                        highlight: false,
-                        ..d.text
-                    },
-                    reference: TextStyle {
-                        size: 28.0,
-                        italic: true,
-                        ..d.reference
-                    },
-                    ..d
-                }
-            },
+            obs_overlay: default_obs_overlay(),
+            media_text_overlay: default_obs_overlay(),
             obs_canvas: [1920, 1080],
             pause_video_in_preview: false,
             show_background_in_preview: true,
@@ -288,5 +293,17 @@ impl Settings {
         }
         let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(p, text).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_media_text_overlay_uses_obs_defaults() {
+        let s: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.media_text_overlay.text.size, 42.0);
+        assert!(s.media_text_overlay.text.bold);
     }
 }

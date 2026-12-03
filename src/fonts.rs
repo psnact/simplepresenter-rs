@@ -274,7 +274,8 @@ mod tests {
                 }
             }
         }
-        ctx.end_pass();
+        let mut output = ctx.end_pass();
+        output.textures_delta.clear();
         assert!(bad.is_empty(), "fonts that panic on load/layout: {bad:?}");
     }
 }

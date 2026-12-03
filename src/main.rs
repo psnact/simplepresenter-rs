@@ -66,6 +66,13 @@ fn main() -> eframe::Result {
     }
     let options = eframe::NativeOptions {
         viewport,
+        persist_window: false,
+        window_builder: Some(Box::new(|mut viewport| {
+            viewport.position = None;
+            viewport.fullscreen = Some(false);
+            viewport.maximized = Some(false);
+            viewport
+        })),
         ..Default::default()
     };
     eframe::run_native(

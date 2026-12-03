@@ -1,6 +1,6 @@
 //! Application folders.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Per-user writable data folder (Bibles, songs, services, media, settings).
 pub fn data_dir() -> PathBuf {
@@ -36,7 +36,74 @@ pub fn songs_dir() -> PathBuf {
 }
 
 pub fn services_dir() -> PathBuf {
-    sub("services")
+    let dir = sub("services");
+    import_legacy_services(&dir);
+    dir
+}
+
+fn import_legacy_services(dest: &Path) {
+    for src in legacy_service_dirs() {
+        if src == dest {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(src) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file()
+                || !path.extension().is_some_and(|e| {
+                    e.eq_ignore_ascii_case("spp") || e.eq_ignore_ascii_case("service")
+                })
+            {
+                continue;
+            }
+            let Some(name) = path.file_name() else {
+                continue;
+            };
+            let target = dest.join(name);
+            if !target.exists() {
+                let _ = std::fs::copy(&path, &target);
+            }
+        }
+    }
+}
+
+fn legacy_service_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(exe_dir) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+    {
+        dirs.push(exe_dir.join("data").join("services"));
+    }
+    #[cfg(windows)]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            dirs.push(
+                PathBuf::from(appdata)
+                    .join("SimplePresenter")
+                    .join("SimplePresenter")
+                    .join("services"),
+            );
+        }
+        dirs.push(PathBuf::from(r"C:\SimplePresenter\data\services"));
+    }
+    #[cfg(not(windows))]
+    {
+        if let Some(base) = directories::BaseDirs::new() {
+            let data = base.data_dir();
+            dirs.push(
+                data.join("SimplePresenter")
+                    .join("SimplePresenter")
+                    .join("services"),
+            );
+            dirs.push(data.join("SimplePresenter").join("services"));
+        }
+    }
+    dirs.sort();
+    dirs.dedup();
+    dirs
 }
 
 pub fn media_dir() -> PathBuf {
