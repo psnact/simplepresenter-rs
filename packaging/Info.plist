@@ -29,6 +29,7 @@
       <key>UTTypeIdentifier</key><string>com.psnact.SimplePresenter.playlist</string>
       <key>UTTypeDescription</key><string>SimplePresenter Playlist</string>
       <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+      <key>UTTypeIconFile</key><string>SimplePresenter</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key><array><string>spp</string><string>service</string></array>

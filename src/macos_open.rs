@@ -59,7 +59,12 @@ pub fn take_open_files() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-extern "C" fn application_openFiles(_this: &AnyObject, _sel: Sel, filenames: &NSArray<NSString>) {
+extern "C" fn application_openFiles(
+    _this: &AnyObject,
+    _sel: Sel,
+    _application: &NSApplication,
+    filenames: &NSArray<NSString>,
+) {
     for i in 0..filenames.len() {
         if let Some(filename) = filenames.get(i) {
             enqueue(filename.to_string());
@@ -67,12 +72,22 @@ extern "C" fn application_openFiles(_this: &AnyObject, _sel: Sel, filenames: &NS
     }
 }
 
-extern "C" fn application_openFile(_this: &AnyObject, _sel: Sel, filename: &NSString) -> bool {
+extern "C" fn application_openFile(
+    _this: &AnyObject,
+    _sel: Sel,
+    _application: &NSApplication,
+    filename: &NSString,
+) -> bool {
     enqueue(filename.to_string());
     true
 }
 
-extern "C" fn application_openURLs(_this: &AnyObject, _sel: Sel, urls: &NSArray<NSURL>) {
+extern "C" fn application_openURLs(
+    _this: &AnyObject,
+    _sel: Sel,
+    _application: &NSApplication,
+    urls: &NSArray<NSURL>,
+) {
     for i in 0..urls.len() {
         if let Some(url) = urls.get(i) {
             if let Some(path) = unsafe { url.path() } {
@@ -82,9 +97,9 @@ extern "C" fn application_openURLs(_this: &AnyObject, _sel: Sel, urls: &NSArray<
     }
 }
 
-type OpenFilesImpl = extern "C" fn(&AnyObject, Sel, &NSArray<NSString>);
-type OpenFileImpl = extern "C" fn(&AnyObject, Sel, &NSString) -> bool;
-type OpenUrlsImpl = extern "C" fn(&AnyObject, Sel, &NSArray<NSURL>);
+type OpenFilesImpl = extern "C" fn(&AnyObject, Sel, &NSApplication, &NSArray<NSString>);
+type OpenFileImpl = extern "C" fn(&AnyObject, Sel, &NSApplication, &NSString) -> bool;
+type OpenUrlsImpl = extern "C" fn(&AnyObject, Sel, &NSApplication, &NSArray<NSURL>);
 
 unsafe fn add_method(cls: *mut ffi::objc_class, sel: Sel, imp: Imp, types: &std::ffi::CStr) {
     // If the method is already present there is nothing to do; failure to add
@@ -93,8 +108,8 @@ unsafe fn add_method(cls: *mut ffi::objc_class, sel: Sel, imp: Imp, types: &std:
 }
 
 /// Adds document-open handlers to the application delegate created by winit.
-/// Must be called on the main thread after winit's event loop has been created
-/// and before it starts running.
+/// Must be called on the main thread after winit has created its delegate and
+/// before the event loop starts delivering Apple events.
 pub fn install_open_file_handlers() {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
@@ -106,15 +121,14 @@ pub fn install_open_file_handlers() {
     let object = Retained::as_ptr(&delegate).cast::<ffi::objc_object>();
     let cls = unsafe { ffi::object_getClass(object) }.cast_mut();
 
-    // These functions are plain object pointers at the ABI level, as expected
-    // by the Objective-C runtime. The type encodings include the implicit
-    // receiver and selector arguments (`@` and `:`).
+    // These methods take both the sender and the document argument; omitting
+    // the sender corrupts the Objective-C call frame and crashes on open.
     let open_files = unsafe { mem::transmute::<OpenFilesImpl, Imp>(application_openFiles) };
     let open_file = unsafe { mem::transmute::<OpenFileImpl, Imp>(application_openFile) };
     let open_urls = unsafe { mem::transmute::<OpenUrlsImpl, Imp>(application_openURLs) };
     unsafe {
-        add_method(cls, sel!(application:openFiles:), open_files, c"v@:@");
-        add_method(cls, sel!(application:openFile:), open_file, c"B@:@");
-        add_method(cls, sel!(application:openURLs:), open_urls, c"v@:@");
+        add_method(cls, sel!(application:openFiles:), open_files, c"v@:@@");
+        add_method(cls, sel!(application:openFile:), open_file, c"B@:@@");
+        add_method(cls, sel!(application:openURLs:), open_urls, c"v@:@@");
     }
 }
