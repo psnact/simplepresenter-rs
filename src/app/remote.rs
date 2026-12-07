@@ -305,7 +305,11 @@ impl App {
                 let (s, e) = if r.chapter_only {
                     (0, 0)
                 } else {
-                    (r.start, r.end)
+                    clamp_bible_range(
+                        r.start,
+                        r.end,
+                        self.settings.bible_verses_per_slide.max(1) as u32,
+                    )
                 };
                 b.verses(&r.book, r.chapter, 1, u32::MAX)
                     .iter()

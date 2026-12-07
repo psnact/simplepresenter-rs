@@ -60,7 +60,7 @@ Source: "Logo.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Registry]
 Root: HKCR; Subkey: ".spp"; ValueType: string; ValueData: "SimplePresenter.Playlist"; Flags: uninsdeletevalue
 Root: HKCR; Subkey: "SimplePresenter.Playlist"; ValueType: string; ValueData: "SimplePresenter Playlist"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "SimplePresenter.Playlist\DefaultIcon"; ValueType: string; ValueData: "{app}\Logo.ico"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "SimplePresenter.Playlist\DefaultIcon"; ValueType: string; ValueData: """{app}\SimplePresenter.exe"",0"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "SimplePresenter.Playlist\shell\open\command"; ValueType: string; ValueData: """{app}\SimplePresenter.exe"" ""%1"""; Flags: uninsdeletekey
 
 [Icons]

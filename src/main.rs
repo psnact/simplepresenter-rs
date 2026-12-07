@@ -32,8 +32,77 @@ mod songs;
 mod theme;
 mod update;
 
+#[cfg(target_os = "windows")]
+fn registered_target_exists(value: &str) -> bool {
+    let value = value.trim();
+    let path = if let Some(rest) = value.strip_prefix('"') {
+        rest.split('"').next()
+    } else {
+        value.split([',', ' ']).next()
+    };
+    path.is_some_and(|p| !p.is_empty() && std::path::Path::new(p).exists())
+}
+
+#[cfg(target_os = "windows")]
+fn ensure_playlist_file_association() {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CLASSES_ROOT, HKEY_CURRENT_USER};
+
+    const PROGID: &str = "SimplePresenter.Playlist";
+
+    let classes_root = RegKey::predef(HKEY_CLASSES_ROOT);
+    if let Ok(ext) = classes_root.open_subkey(".spp")
+        && let Ok(owner) = ext.get_value::<String, _>("")
+    {
+        if !owner.is_empty() && owner != PROGID {
+            return;
+        }
+        if owner == PROGID {
+            let command_ok = classes_root
+                .open_subkey(format!(r"{PROGID}\shell\open\command"))
+                .and_then(|k| k.get_value::<String, _>(""))
+                .is_ok_and(|v| registered_target_exists(&v));
+            let icon_ok = classes_root
+                .open_subkey(format!(r"{PROGID}\DefaultIcon"))
+                .and_then(|k| k.get_value::<String, _>(""))
+                .is_ok_and(|v| registered_target_exists(&v));
+            if command_ok && icon_ok {
+                return;
+            }
+        }
+    }
+
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let exe = exe.to_string_lossy().replace('/', "\\");
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let Ok((classes, _)) = hkcu.create_subkey(r"Software\Classes") else {
+        return;
+    };
+    let Ok((ext, _)) = classes.create_subkey(".spp") else {
+        return;
+    };
+    let _ = ext.set_value("", &PROGID.to_string());
+    let Ok((progid, _)) = classes.create_subkey(PROGID) else {
+        return;
+    };
+    let _ = progid.set_value("", &"SimplePresenter Playlist".to_string());
+    if let Ok((icon, _)) = progid.create_subkey("DefaultIcon") {
+        let _ = icon.set_value("", &format!("\"{exe}\",0"));
+    }
+    if let Ok((command, _)) = progid.create_subkey(r"shell\open\command") {
+        let _ = command.set_value("", &format!("\"{exe}\" \"%1\""));
+    }
+    let system_root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    let ie4uinit = std::path::PathBuf::from(system_root).join(r"System32\ie4uinit.exe");
+    let _ = std::process::Command::new(ie4uinit).arg("-show").spawn();
+}
+
 fn main() -> eframe::Result {
     env_logger::init();
+    #[cfg(target_os = "windows")]
+    ensure_playlist_file_association();
     // Leave a crash log in the data directory: a GUI build shows no console,
     // so a panic would otherwise vanish without a trace.
     std::panic::set_hook(Box::new(|info| {

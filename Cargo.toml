@@ -43,6 +43,9 @@ wry = "0.57"
 display-info = "0.5"
 raw-window-handle = "0.6"
 
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56.0"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 winit = "0.30.13"
 objc2 = { version = "0.5.2", features = ["relax-sign-encoding"] }

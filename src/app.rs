@@ -520,6 +520,11 @@ impl App {
 
     fn project_bible(&mut self, book: &str, chapter: u32, start: u32, end: u32) -> bool {
         let Some(b) = &self.bible else { return false };
+        let (start, end) = clamp_bible_range(
+            start,
+            end,
+            self.settings.bible_verses_per_slide.max(1) as u32,
+        );
         let verses = b.verses(book, chapter, start, end);
         let (Some(first), Some(last)) = (verses.first(), verses.last()) else {
             self.status = format!("Verse not found: {book} {chapter}:{start}");
@@ -3873,7 +3878,7 @@ impl App {
                         });
                         sui::group(ui, "Slides", |ui| {
                             sui::form(ui, "gen-slides", |f| {
-                                f.row("Bible verses per slide:", |ui| ui.add(egui::DragValue::new(&mut s.bible_verses_per_slide).range(1..=10)));
+                                f.row("Max Bible verses per slide:", |ui| ui.add(egui::DragValue::new(&mut s.bible_verses_per_slide).range(1..=10)));
                                 f.row("Custom output size:", |ui| {
                                     ui.add(egui::DragValue::new(&mut s.output_size[0]).range(320..=7680));
                                     ui.label("×");
@@ -4455,6 +4460,12 @@ fn media_display_name(p: &std::path::Path) -> String {
         .unwrap_or_default()
 }
 
+fn clamp_bible_range(start: u32, end: u32, per_slide: u32) -> (u32, u32) {
+    let per = per_slide.max(1);
+    let end = end.max(start);
+    (start, end.min(start.saturating_add(per - 1)))
+}
+
 fn media_item_path(it: &Item) -> &str {
     it.data
         .get("path")
@@ -4828,6 +4839,14 @@ impl eframe::App for App {
 
 #[cfg(test)]
 mod media_import_tests {
+    #[test]
+    fn bible_ranges_are_limited_to_the_slide_setting() {
+        assert_eq!(super::clamp_bible_range(16, 20, 1), (16, 16));
+        assert_eq!(super::clamp_bible_range(16, 20, 3), (16, 18));
+        assert_eq!(super::clamp_bible_range(16, 17, 5), (16, 17));
+        assert_eq!(super::clamp_bible_range(20, 16, 1), (20, 20));
+    }
+
     #[test]
     fn duplicate_names_get_a_counter() {
         let dir = std::env::temp_dir().join(format!("sp-media-{}", std::process::id()));
