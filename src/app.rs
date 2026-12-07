@@ -1213,8 +1213,9 @@ impl App {
     fn project_selected_verse(&mut self) {
         let v = self.bible_ui.selected.unwrap_or(1);
         let (b, c) = (self.bible_ui.book.clone(), self.bible_ui.chapter);
-        let per = self.settings.bible_verses_per_slide.max(1) as u32;
-        self.project_bible(&b, c, v, v + per - 1);
+        // Selecting a single verse projects only that verse. The verses-per-slide
+        // setting is a cap for explicit ranges, not a minimum group size.
+        self.project_bible(&b, c, v, v);
     }
 
     fn texture(&mut self, ctx: &egui::Context, path: &str) -> Option<TextureHandle> {
@@ -4845,6 +4846,8 @@ mod media_import_tests {
         assert_eq!(super::clamp_bible_range(16, 20, 3), (16, 18));
         assert_eq!(super::clamp_bible_range(16, 17, 5), (16, 17));
         assert_eq!(super::clamp_bible_range(20, 16, 1), (20, 20));
+        // A single selected verse stays a single verse even when the cap is higher.
+        assert_eq!(super::clamp_bible_range(16, 16, 2), (16, 16));
     }
 
     #[test]
