@@ -20,7 +20,7 @@
       <key>LSHandlerRank</key><string>Owner</string>
       <key>LSItemContentTypes</key><array><string>com.psnact.SimplePresenter.playlist</string></array>
       <key>CFBundleTypeExtensions</key><array><string>spp</string><string>service</string></array>
-      <key>CFBundleTypeIconFile</key><string>SimplePresenter</string>
+      <key>CFBundleTypeIconFile</key><string>SimplePresenter.icns</string>
     </dict>
   </array>
   <key>UTExportedTypeDeclarations</key>
@@ -28,8 +28,8 @@
     <dict>
       <key>UTTypeIdentifier</key><string>com.psnact.SimplePresenter.playlist</string>
       <key>UTTypeDescription</key><string>SimplePresenter Playlist</string>
-      <key>UTTypeConformsTo</key><array><string>public.json</string></array>
-      <key>UTTypeIconFile</key><string>SimplePresenter</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+      <key>UTTypeIconFile</key><string>SimplePresenter.icns</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key><array><string>spp</string><string>service</string></array>
