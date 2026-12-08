@@ -132,7 +132,12 @@ fn main() -> eframe::Result {
         .with_title("SimplePresenter")
         .with_inner_size([1400.0, 860.0])
         .with_min_inner_size([900.0, 600.0]);
-    if let Some(icon) = icon {
+    // On macOS eframe applies this runtime image as the application icon,
+    // replacing the bundle icon after launch. Leave the Dock/Launchpad icon
+    // to the bundle there; use the runtime window icon only elsewhere.
+    if std::env::consts::OS != "macos"
+        && let Some(icon) = icon
+    {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));
     }
     let options = eframe::NativeOptions {
