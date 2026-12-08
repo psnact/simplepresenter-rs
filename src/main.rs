@@ -132,12 +132,12 @@ fn main() -> eframe::Result {
         .with_title("SimplePresenter")
         .with_inner_size([1400.0, 860.0])
         .with_min_inner_size([900.0, 600.0]);
-    // On macOS eframe applies this runtime image as the application icon,
-    // replacing the bundle icon after launch. Leave the Dock/Launchpad icon
-    // to the bundle there; use the runtime window icon only elsewhere.
-    if std::env::consts::OS != "macos"
-        && let Some(icon) = icon
-    {
+    if std::env::consts::OS == "macos" {
+        // eframe substitutes its own default application icon when no viewport
+        // icon is present. An explicitly empty icon makes it leave the bundle
+        // icon alone, preserving the correct macOS artwork and dark treatment.
+        viewport = viewport.with_icon(std::sync::Arc::new(egui::IconData::default()));
+    } else if let Some(icon) = icon {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));
     }
     let options = eframe::NativeOptions {
