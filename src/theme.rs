@@ -47,6 +47,9 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         s.window_margin = Margin::same(12);
         s.menu_margin = Margin::same(6);
         s.combo_height = 300.0;
+        // Keep the original split-pane layout but make its thin resize edges
+        // practical to grab, especially with a trackpad on macOS.
+        style.interaction.resize_grab_radius_side = 10.0;
     });
 }
 
