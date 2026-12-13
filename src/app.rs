@@ -4250,13 +4250,35 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
         egui::Sense::hover(),
     );
     let rounding = track.height() / 2.0;
-    ui.painter()
-        .rect_filled(track, rounding, ui.visuals().extreme_bg_color);
+    // Layered translucent fills, a specular top edge and a faint lower shade
+    // approximate Apple's liquid-glass material within egui's immediate-mode
+    // painter (true backdrop blur is not available cross-platform).
+    let glass_fill = if dark {
+        Color32::from_white_alpha(13)
+    } else {
+        Color32::from_black_alpha(10)
+    };
+    ui.painter().rect_filled(track, rounding, glass_fill);
     ui.painter().rect_stroke(
         track,
         rounding,
-        ui.visuals().widgets.noninteractive.bg_stroke,
+        egui::Stroke::new(1.0, Color32::from_white_alpha(if dark { 34 } else { 70 })),
         egui::StrokeKind::Inside,
+    );
+    let inset = rounding * 0.72;
+    ui.painter().line_segment(
+        [
+            egui::pos2(track.left() + inset, track.top() + 1.0),
+            egui::pos2(track.right() - inset, track.top() + 1.0),
+        ],
+        egui::Stroke::new(1.0, Color32::from_white_alpha(if dark { 30 } else { 90 })),
+    );
+    ui.painter().line_segment(
+        [
+            egui::pos2(track.left() + inset, track.bottom() - 1.0),
+            egui::pos2(track.right() - inset, track.bottom() - 1.0),
+        ],
+        egui::Stroke::new(1.0, Color32::from_black_alpha(if dark { 45 } else { 14 })),
     );
 
     let mut x = track.left() + pad;
@@ -4342,13 +4364,53 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
         }
     }
     let selected_down = responses[sel_idx].is_pointer_button_down_on();
-    let highlight_fill = if selected_down {
-        accent.gamma_multiply(0.75)
+    let highlight_radius = highlight.height() / 2.0;
+    let glass_alpha = if selected_down {
+        if dark { 28 } else { 18 }
+    } else if dark {
+        42
     } else {
-        accent
+        26
     };
+    let highlight_fill = if dark {
+        Color32::from_white_alpha(glass_alpha)
+    } else {
+        Color32::from_black_alpha(glass_alpha)
+    };
+    ui.painter().rect_filled(
+        highlight.translate(egui::vec2(0.0, 1.0)),
+        highlight_radius,
+        Color32::from_black_alpha(if dark { 52 } else { 24 }),
+    );
     ui.painter()
-        .rect_filled(highlight, highlight.height() / 2.0, highlight_fill);
+        .rect_filled(highlight, highlight_radius, highlight_fill);
+    ui.painter().rect_filled(
+        highlight.shrink2(egui::vec2(1.0, highlight.height() * 0.52)),
+        highlight_radius * 0.72,
+        Color32::from_white_alpha(if dark { 52 } else { 90 }),
+    );
+    ui.painter().line_segment(
+        [
+            egui::pos2(
+                highlight.left() + highlight_radius * 0.7,
+                highlight.bottom() - 2.0,
+            ),
+            egui::pos2(
+                highlight.right() - highlight_radius * 0.7,
+                highlight.bottom() - 2.0,
+            ),
+        ],
+        egui::Stroke::new(
+            1.0,
+            Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 105),
+        ),
+    );
+    ui.painter().rect_stroke(
+        highlight,
+        highlight_radius,
+        egui::Stroke::new(1.0, Color32::from_white_alpha(if dark { 92 } else { 110 })),
+        egui::StrokeKind::Inside,
+    );
 
     for (((_, label), rect), resp) in items.iter().zip(&rects).zip(&responses) {
         let overlap = (rect.right().min(highlight.right()) - rect.left().max(highlight.left()))
@@ -4369,7 +4431,10 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
             egui::Align2::CENTER_CENTER,
             *label,
             font.clone(),
-            base.lerp_to_gamma(Color32::WHITE, overlap.clamp(0.0, 1.0)),
+            base.lerp_to_gamma(
+                if dark { Color32::WHITE } else { Color32::BLACK },
+                overlap.clamp(0.0, 1.0),
+            ),
         );
     }
 }
