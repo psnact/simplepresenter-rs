@@ -1539,16 +1539,29 @@ impl App {
     fn menu_bar(&mut self, ui: &mut Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
-                if ui.button("New Playlist    Ctrl+N").clicked() {
+                ui.set_min_width(270.0);
+                if menu_shortcut_row(ui, "Ctrl+N", |ui| ui.button("New Playlist"))
+                    .inner
+                    .clicked()
+                {
                     self.new_service();
                 }
-                if ui.button("Open Playlist...    Ctrl+O").clicked() {
+                if menu_shortcut_row(ui, "Ctrl+O", |ui| ui.button("Open Playlist..."))
+                    .inner
+                    .clicked()
+                {
                     self.open_service_dialog();
                 }
-                if ui.button("Save Playlist    Ctrl+S").clicked() {
+                if menu_shortcut_row(ui, "Ctrl+S", |ui| ui.button("Save Playlist"))
+                    .inner
+                    .clicked()
+                {
                     self.save_service(false);
                 }
-                if ui.button("Save Playlist As...    Ctrl+Shift+S").clicked() {
+                if menu_shortcut_row(ui, "Ctrl+Shift+S", |ui| ui.button("Save Playlist As..."))
+                    .inner
+                    .clicked()
+                {
                     self.save_service(true);
                 }
                 ui.separator();
@@ -1567,59 +1580,43 @@ impl App {
                 }
             });
             ui.menu_button("Tools", |ui| {
-                ui.horizontal(|ui| {
-                    if ui.button("Settings...").clicked() {
-                        self.settings_open = true;
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Ctrl+,").weak());
-                    });
-                });
+                ui.set_min_width(270.0);
+                if menu_shortcut_row(ui, "Ctrl+,", |ui| ui.button("Settings..."))
+                    .inner
+                    .clicked()
+                {
+                    self.settings_open = true;
+                }
                 ui.separator();
                 ui.label(RichText::new("Hotkeys").weak());
-                ui.horizontal(|ui| {
-                    if ui.button("Clear Overlays").clicked() {
-                        self.clear();
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Esc").weak());
-                    });
-                });
-                ui.horizontal(|ui| {
-                    let projector_clicked = ui
-                        .checkbox(&mut self.projector_open, "Projection Display")
-                        .clicked();
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("F5").weak());
-                    });
-                    if projector_clicked && !self.projector_open {
-                        self.projector_fullscreen = false;
-                    }
-                });
-                ui.horizontal(|ui| {
-                    if ui.button("Projection Fullscreen").clicked() {
-                        self.toggle_projector_fullscreen(ui.ctx());
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("F11").weak());
-                    });
-                });
-                ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.black, "Black Screen");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("B").weak());
-                    });
-                });
-                ui.horizontal(|ui| {
-                    if ui.button("Bible Search").clicked() {
-                        self.tab = Tab::Bible;
-                        self.bible_ui.focus_reference = true;
-                        ui.close();
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Alt+S").weak());
-                    });
-                });
+                if menu_shortcut_row(ui, "Esc", |ui| ui.button("Clear Overlays"))
+                    .inner
+                    .clicked()
+                {
+                    self.clear();
+                }
+                let projector_response = menu_shortcut_row(ui, "F5", |ui| {
+                    ui.checkbox(&mut self.projector_open, "Projection Display")
+                })
+                .inner;
+                if projector_response.clicked() && !self.projector_open {
+                    self.projector_fullscreen = false;
+                }
+                if menu_shortcut_row(ui, "F11", |ui| ui.button("Projection Fullscreen"))
+                    .inner
+                    .clicked()
+                {
+                    self.toggle_projector_fullscreen(ui.ctx());
+                }
+                menu_shortcut_row(ui, "B", |ui| ui.checkbox(&mut self.black, "Black Screen"));
+                if menu_shortcut_row(ui, "Alt+S", |ui| ui.button("Bible Search"))
+                    .inner
+                    .clicked()
+                {
+                    self.tab = Tab::Bible;
+                    self.bible_ui.focus_reference = true;
+                    ui.close();
+                }
                 ui.separator();
                 ui.label(RichText::new("Overlay & Remote").weak());
                 if ui
@@ -4248,6 +4245,25 @@ fn open_folder(path: &std::path::Path) {
 }
 
 /// A one-line row laid out right to left (buttons first, then a field filling the rest).
+fn menu_shortcut_row<R>(
+    ui: &mut Ui,
+    shortcut: &str,
+    add: impl FnOnce(&mut Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let size = egui::vec2(258.0, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(
+        size,
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            let shortcut_column = ui.cursor().min.x + 158.0;
+            let response = add(ui);
+            ui.add_space((shortcut_column - ui.cursor().min.x).max(8.0));
+            ui.label(RichText::new(shortcut).weak());
+            response
+        },
+    )
+}
+
 fn rtl_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
     let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
     ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), add)
