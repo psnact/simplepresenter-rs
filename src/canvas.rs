@@ -297,28 +297,41 @@ fn paint_block(
     if st.shadow {
         let off = Vec2::new(st.shadow_offset[0], st.shadow_offset[1]) * scale;
         let blur = st.shadow_blur.clamp(0.0, 50.0) * scale;
-        let steps: &[(f32, f32)] = if blur < 0.5 {
-            &[(0.0, 1.0)]
+        if blur < 0.5 {
+            for (g, gp) in b.galleys.iter().zip(&positions) {
+                p.galley_with_override_text_color(
+                    *gp + off,
+                    g.clone(),
+                    st.shadow_color.scaled(opacity),
+                );
+            }
         } else {
-            &[(1.0, 0.25), (0.6, 0.35), (0.3, 0.5), (0.0, 0.7)]
-        };
-        for &(k, a) in steps {
-            let ring: &[Vec2] = if k == 0.0 {
-                &[Vec2::ZERO]
-            } else {
-                &[
-                    Vec2::new(1.0, 0.0),
-                    Vec2::new(-1.0, 0.0),
-                    Vec2::new(0.0, 1.0),
-                    Vec2::new(0.0, -1.0),
-                ]
-            };
-            for d in ring {
+            // Approximate a circular Gaussian blur with many low-opacity samples.
+            // A few cardinal-direction copies read as repeated text; distributing
+            // normalized weights around the disk produces one continuous shadow.
+            const RINGS: usize = 3;
+            const PER_RING: usize = 10;
+            let mut samples = Vec::with_capacity(RINGS * PER_RING + 1);
+            let mut total = 1.0_f32;
+            for ring in 1..=RINGS {
+                let radius = ring as f32 / RINGS as f32;
+                let weight = 1.0 - radius * 0.55;
+                for i in 0..PER_RING {
+                    let angle =
+                        (i as f32 + ring as f32 * 0.5) / PER_RING as f32 * std::f32::consts::TAU;
+                    let sample = Vec2::angled(angle) * blur * radius;
+                    samples.push((sample, weight));
+                    total += weight;
+                }
+            }
+            samples.push((Vec2::ZERO, 1.0));
+            for (sample, weight) in samples {
+                let alpha = weight / total;
                 for (g, gp) in b.galleys.iter().zip(&positions) {
                     p.galley_with_override_text_color(
-                        *gp + off + *d * blur * k,
+                        *gp + off + sample,
                         g.clone(),
-                        st.shadow_color.scaled(a * opacity),
+                        st.shadow_color.scaled(alpha * opacity),
                     );
                 }
             }
@@ -365,7 +378,9 @@ pub fn paint(p: &Painter, rect: Rect, f: &Frame, _ctx: &egui::Context) {
     }
     match cfg.background.kind {
         BackgroundKind::Color => {
-            p.rect_filled(rect, 0.0, cfg.background.color.color());
+            // A solid background is the exact selected color. Its stored alpha
+            // must not turn it back into the black base underneath.
+            p.rect_filled(rect, 0.0, cfg.background.color.with_alpha(255).color());
         }
         BackgroundKind::Image | BackgroundKind::Video => {
             if let Some(t) = f.background {

@@ -189,7 +189,7 @@ impl Default for Background {
     fn default() -> Self {
         Background {
             kind: BackgroundKind::Color,
-            color: Rgba([0, 0, 0, 0]),
+            color: Rgba([0, 0, 0, 255]),
             image: String::new(),
             video: String::new(),
             looping: true,
