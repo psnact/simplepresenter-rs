@@ -1567,11 +1567,13 @@ impl App {
                 }
             });
             ui.menu_button("Tools", |ui| {
-                if ui.button("Clear Overlays    Esc").clicked() {
-                    self.clear();
-                }
                 if ui.button("Settings...    Ctrl+,").clicked() {
                     self.settings_open = true;
+                }
+                ui.separator();
+                ui.label(RichText::new("Hotkeys").weak());
+                if ui.button("Clear Overlays    Esc").clicked() {
+                    self.clear();
                 }
                 if ui
                     .checkbox(&mut self.projector_open, "Projection Display    F5")
@@ -1590,6 +1592,7 @@ impl App {
                     ui.close();
                 }
                 ui.separator();
+                ui.label(RichText::new("Overlay & Remote").weak());
                 if ui
                     .checkbox(
                         &mut self.settings.overlay_server_enabled,
@@ -1600,10 +1603,26 @@ impl App {
                     self.start_server();
                 }
                 if let Some(url) = self.server_url("overlay") {
-                    ui.hyperlink_to(format!("OBS overlay: {url}"), &url);
+                    if ui
+                        .link(format!("OBS overlay: {url}"))
+                        .on_hover_text("Click to copy")
+                        .clicked()
+                    {
+                        ui.ctx().copy_text(url.clone());
+                        self.status = "OBS overlay URL copied".into();
+                        ui.close();
+                    }
                 }
                 if let Some(url) = self.server_url("remote") {
-                    ui.hyperlink_to(format!("Phone remote: {url}"), &url);
+                    if ui
+                        .link(format!("Phone remote: {url}"))
+                        .on_hover_text("Click to copy")
+                        .clicked()
+                    {
+                        ui.ctx().copy_text(url.clone());
+                        self.status = "Phone remote URL copied".into();
+                        ui.close();
+                    }
                 }
                 if !self.server_error.is_empty() {
                     ui.colored_label(Color32::LIGHT_RED, &self.server_error);
