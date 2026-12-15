@@ -1567,30 +1567,59 @@ impl App {
                 }
             });
             ui.menu_button("Tools", |ui| {
-                if ui.button("Settings...    Ctrl+,").clicked() {
-                    self.settings_open = true;
-                }
+                ui.horizontal(|ui| {
+                    if ui.button("Settings...").clicked() {
+                        self.settings_open = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Ctrl+,").weak());
+                    });
+                });
                 ui.separator();
                 ui.label(RichText::new("Hotkeys").weak());
-                if ui.button("Clear Overlays    Esc").clicked() {
-                    self.clear();
-                }
-                if ui
-                    .checkbox(&mut self.projector_open, "Projection Display    F5")
-                    .clicked()
-                    && !self.projector_open
-                {
-                    self.projector_fullscreen = false;
-                }
-                if ui.button("Projection Fullscreen    F11").clicked() {
-                    self.toggle_projector_fullscreen(ui.ctx());
-                }
-                ui.checkbox(&mut self.black, "Black Screen    B");
-                if ui.button("Bible Search    Alt+S").clicked() {
-                    self.tab = Tab::Bible;
-                    self.bible_ui.focus_reference = true;
-                    ui.close();
-                }
+                ui.horizontal(|ui| {
+                    if ui.button("Clear Overlays").clicked() {
+                        self.clear();
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Esc").weak());
+                    });
+                });
+                ui.horizontal(|ui| {
+                    let projector_clicked = ui
+                        .checkbox(&mut self.projector_open, "Projection Display")
+                        .clicked();
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("F5").weak());
+                    });
+                    if projector_clicked && !self.projector_open {
+                        self.projector_fullscreen = false;
+                    }
+                });
+                ui.horizontal(|ui| {
+                    if ui.button("Projection Fullscreen").clicked() {
+                        self.toggle_projector_fullscreen(ui.ctx());
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("F11").weak());
+                    });
+                });
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut self.black, "Black Screen");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("B").weak());
+                    });
+                });
+                ui.horizontal(|ui| {
+                    if ui.button("Bible Search").clicked() {
+                        self.tab = Tab::Bible;
+                        self.bible_ui.focus_reference = true;
+                        ui.close();
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Alt+S").weak());
+                    });
+                });
                 ui.separator();
                 ui.label(RichText::new("Overlay & Remote").weak());
                 if ui
@@ -3813,7 +3842,10 @@ impl App {
                     1 => {
                         let s = &mut self.settings;
                         ui.checkbox(&mut s.separate_backgrounds, "Use separate backgrounds");
-                        ui.checkbox(&mut s.pause_video_in_preview, "Pause video backgrounds in the preview pane\n(shows a still frame — saves resources; projection output is unaffected)");
+                        ui.add_enabled(
+                            s.show_background_in_preview,
+                            egui::Checkbox::new(&mut s.pause_video_in_preview, "Pause video backgrounds in the preview pane\n(shows a still frame — saves resources; projection output is unaffected)"),
+                        );
                         ui.checkbox(&mut s.show_background_in_preview, "Show backgrounds in the preview pane\n(uncheck to hide them entirely — saves resources; projection output is unaffected)");
                         let sep = s.separate_backgrounds;
                         sui::background(ui, "Bible Verses Background", &mut s.bible_overlay.background, "bg-bible", true);
