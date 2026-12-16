@@ -340,7 +340,7 @@ pub fn bible_reference(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]
     });
 }
 
-/// OBS "Text Formatting Settings..." dialog body.
+/// Live Stream "Text Formatting Settings..." dialog body.
 pub fn obs_text(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) {
     let id = "obs";
     group(ui, "Typography", |ui| {
@@ -364,7 +364,7 @@ pub fn obs_text(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) {
     highlight(ui, &mut cfg.text, id, false);
 }
 
-/// OBS "Bible Reference Formatting Settings..." dialog body.
+/// Live Stream "Bible Reference Formatting Settings..." dialog body.
 pub fn obs_reference(ui: &mut Ui, cfg: &mut OverlayConfig, families: &[String]) {
     let id = "obsref";
     group(ui, "Typography", |ui| {

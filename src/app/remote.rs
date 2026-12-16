@@ -1,4 +1,4 @@
-//! Feeds the overlay server (OBS overlay, projection stream) and handles phone-remote commands.
+//! Feeds the overlay server (Live Stream overlay, projection stream) and handles phone-remote commands.
 
 use std::sync::Arc;
 

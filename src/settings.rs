@@ -69,10 +69,10 @@ pub struct TextStyle {
     pub align: HAlign,
     pub italic: bool,
     pub underline: bool,
-    /// Extra padding above and below the text in the OBS overlay (px at the overlay's
+    /// Extra padding above and below the text in the Live Stream overlay (px at the overlay's
     /// resolution). Projector rendering ignores it.
     pub padding_top: f32,
-    /// Extra padding left and right of the text in the OBS overlay.
+    /// Extra padding left and right of the text in the Live Stream overlay.
     pub padding_side: f32,
 }
 
@@ -218,7 +218,7 @@ pub struct Settings {
     pub ui_scale: f32,
     pub separate_backgrounds: bool,
     pub obs_overlay: OverlayConfig,
-    /// Formatting for playlist media items whose OBS override is custom text.
+    /// Formatting for playlist media items whose Live Stream override is custom text.
     pub media_text_overlay: OverlayConfig,
     pub obs_canvas: [u32; 2],
     pub pause_video_in_preview: bool,

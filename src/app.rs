@@ -107,7 +107,7 @@ pub struct App {
     side_tab: SideTab,
     content: Content,
     source: Source,
-    /// OBS-only override for the currently live playlist media item.
+    /// Live Stream-only override for the currently live playlist media item.
     live_media_obs: MediaObsOverride,
     black: bool,
     history: Vec<HistoryEntry>,
@@ -1622,7 +1622,7 @@ impl App {
                 if ui
                     .checkbox(
                         &mut self.settings.overlay_server_enabled,
-                        "Overlay server (OBS + phone remote)",
+                        "Overlay server (Live Stream + phone remote)",
                     )
                     .changed()
                 {
@@ -1630,12 +1630,12 @@ impl App {
                 }
                 if let Some(url) = self.server_url("overlay") {
                     if ui
-                        .link(format!("OBS overlay: {url}"))
+                        .link(format!("Live Stream overlay: {url}"))
                         .on_hover_text("Click to copy")
                         .clicked()
                     {
                         ui.ctx().copy_text(url.clone());
-                        self.status = "OBS overlay URL copied".into();
+                        self.status = "Live Stream overlay URL copied".into();
                         ui.close();
                     }
                 }
@@ -2886,14 +2886,14 @@ impl App {
         let mut open = true;
         let mut done = false;
         let mut save = false;
-        egui::Window::new("OBS Overlay for Media")
+        egui::Window::new("Live Stream Overlay for Media")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
                 ui.label(format!("Playlist item: {title}"));
-                ui.weak("The projector keeps showing the original media. Choose what OBS shows:");
+                ui.weak("The projector keeps showing the original media. Choose what Live Stream shows:");
                 ui.add_space(4.0);
                 ui.radio_value(&mut self.media_obs_mode, 0, "Original media");
                 ui.radio_value(&mut self.media_obs_mode, 1, "Different media");
@@ -2930,10 +2930,10 @@ impl App {
                     });
                     ui.horizontal(|ui| {
                         ui.add_space(18.0);
-                        ui.weak("Uses Media Text Formatting from Settings → OBS Overlay.");
+                        ui.weak("Uses Media Text Formatting from Settings → Live Stream Overlay.");
                     });
                 });
-                ui.radio_value(&mut self.media_obs_mode, 3, "Hide in OBS");
+                ui.radio_value(&mut self.media_obs_mode, 3, "Hide in Live Stream");
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.button("OK").clicked() {
@@ -2960,7 +2960,7 @@ impl App {
                 self.playlist_dirty = true;
             }
             self.refresh_live_media_obs(index);
-            self.status = format!("OBS overlay updated for {saved_title}");
+            self.status = format!("Live Stream overlay updated for {saved_title}");
             done = true;
         }
         if !open || done {
@@ -3189,7 +3189,7 @@ impl App {
                             select = Some(i);
                         }
                         resp.context_menu(|ui| {
-                            if ui.button("OBS Overlay...").clicked() {
+                            if ui.button("Live Stream Overlay...").clicked() {
                                 obs_edit = Some(i);
                                 ui.close();
                             }
@@ -3259,7 +3259,7 @@ impl App {
                     ("Remove", sel.is_some()),
                     ("Move Up", sel.is_some_and(|i| i > 0)),
                     ("Move Down", sel.is_some_and(|i| i + 1 < len)),
-                    ("OBS...", sel_media),
+                    ("Live Stream...", sel_media),
                 ],
             ),
             sel,
@@ -3805,7 +3805,7 @@ impl App {
         let mut restart_server = false;
         let accent = crate::theme::accent(self.settings.dark_mode);
         egui::Window::new("Settings").open(&mut open).default_size([640.0, 580.0]).collapsible(false).show(ctx, |ui| {
-            pill_tabs(ui, &mut self.settings_tab, &[(0, "Projection"), (1, "Backgrounds"), (2, "OBS Overlay"), (3, "General")]);
+            pill_tabs(ui, &mut self.settings_tab, &[(0, "Projection"), (1, "Backgrounds"), (2, "Live Stream Overlay"), (3, "General")]);
             ui.separator();
             let h = (ui.ctx().content_rect().height() - 220.0).clamp(240.0, 470.0);
             egui::ScrollArea::vertical().max_height(h).min_scrolled_height(h).auto_shrink([false, false]).show(ui, |ui| {
@@ -3862,7 +3862,7 @@ impl App {
                                 self.status = format!("Copied {label}");
                             }
                         };
-                        sui::group(ui, "OBS Browser Source URL", |ui| {
+                        sui::group(ui, "Live Stream Browser Source URL", |ui| {
                             sui::form(ui, "obs-urls", |f| {
                                 f.row("Overlay Server:", |ui| {
                                     if ui.checkbox(&mut self.settings.overlay_server_enabled, "Enabled").changed() {
@@ -3896,7 +3896,7 @@ impl App {
                                         }
                                     });
                                 });
-                                f.note("Note: Changing resolution requires refreshing the OBS Browser Source.");
+                                f.note("Note: Changing resolution requires refreshing the Live Stream Browser Source.");
                             });
                         });
                         if sui::launcher(ui, "Text Formatting", "Text Formatting Settings...", "Configure fonts, colors, shadows, outlines, and highlights for text.") {
@@ -4018,9 +4018,9 @@ impl App {
             1 => "Song Lyrics Settings",
             2 => "Bible Text Settings",
             3 => "Bible Reference Format",
-            4 => "OBS Text Formatting",
-            5 => "OBS Bible Reference Formatting",
-            6 => "OBS Media Text Formatting",
+            4 => "Live Stream Text Formatting",
+            5 => "Live Stream Bible Reference Formatting",
+            6 => "Live Stream Media Text Formatting",
             _ => return,
         };
         let mut open = true;
@@ -4949,7 +4949,7 @@ impl eframe::App for App {
                 .collapsible(false)
                 .show(&ctx, |ui| {
                     ui.heading(format!("SimplePresenter {}", env!("CARGO_PKG_VERSION")));
-                    ui.label("A lightweight Bible & Lyrics projection tool for churches.");
+                    ui.label("A lightweight Bible & lyrics projection app for Cell Group Bible Study and Fellowships.");
                     ui.add_space(4.0);
                     ui.label("Features:");
                     for f in [

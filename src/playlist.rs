@@ -52,14 +52,14 @@ where
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum MediaObsOverride {
-    /// OBS shows the same visual media as the projector.
+    /// Live Stream output shows the same visual media as the projector.
     #[default]
     Original,
-    /// OBS shows another image/video while the projector keeps the original media.
+    /// Live Stream output shows another image/video while the projector keeps the original media.
     Media(String),
-    /// OBS shows custom text using the OBS overlay text style.
+    /// Live Stream output shows custom text using the Live Stream overlay text style.
     Text(String),
-    /// OBS shows nothing while the projector keeps the original media.
+    /// Live Stream output shows nothing while the projector keeps the original media.
     Hidden,
 }
 
@@ -76,7 +76,7 @@ pub struct Item {
 }
 
 impl Item {
-    /// Per-playlist-item override for what the OBS overlay shows for media.
+    /// Per-playlist-item override for what the Live Stream overlay shows for media.
     pub fn media_obs_override(&self) -> MediaObsOverride {
         if self.kind != ItemType::Media {
             return MediaObsOverride::Original;

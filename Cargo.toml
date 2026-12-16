@@ -4,7 +4,7 @@ name = "simplepresenter"
 version = "2.0.1"
 edition = "2024"
 license = "MIT"
-description = "SimplePresenter: Bible and lyrics projection for churches"
+description = "SimplePresenter: Bible and lyrics projection for Cell Group Bible Study and Fellowships"
 
 [dependencies]
 ureq = "3"

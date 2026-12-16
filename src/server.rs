@@ -1,4 +1,4 @@
-//! Overlay server for OBS and the phone remote. Keeps the Qt app's URLs (`/overlay`, `/data`,
+//! Overlay server for Live Stream output and the phone remote. Keeps the Qt app's URLs (`/overlay`, `/data`,
 //! `/remote`, `/projection.jpg`, `/projection.mjpg`, `/media`) and its WebSocket protocol on the
 //! next port up (the remote page connects to `ws://host:8081`).
 
@@ -547,7 +547,7 @@ fn text_css(sel: &str, t: &TextStyle, opacity: f32, line_spacing: f32) -> String
 }
 
 /// The overlay page's stylesheet, from the projection text settings.
-/// The overlay page's stylesheet. As in the original, OBS text is always bottom-anchored
+/// The overlay page's stylesheet. As in the original, Live Stream text is always bottom-anchored
 /// (50px from the bottom), whatever the projection's vertical position.
 pub fn css(cfg: &OverlayConfig, portrait: bool) -> String {
     let mut s = format!(
