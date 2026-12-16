@@ -113,6 +113,7 @@ pub struct App {
     history: Vec<HistoryEntry>,
     history_types: [bool; 5],
     history_dups: bool,
+    history_cols: [f32; 3],
     playlist_filter: usize,
     media_filter: usize,
     media_sel: Option<PathBuf>,
@@ -322,6 +323,7 @@ impl App {
             history: Vec::new(),
             history_types: [true; 5],
             history_dups: true,
+            history_cols: [80.0, 80.0, 170.0],
             playlist_filter: 0,
             media_filter: 0,
             media_sel: None,
@@ -3327,7 +3329,19 @@ impl App {
         });
         let w = ui.available_width();
         let row_h = 20.0;
-        let cols = [80.0, 80.0, (w * 0.2).max(110.0)];
+        let mut cols = self.history_cols;
+        let content_min = 100.0;
+        let fixed_max = (w - content_min).max(150.0);
+        let fixed_total: f32 = cols.iter().sum();
+        if fixed_total > fixed_max {
+            let scale = fixed_max / fixed_total;
+            for col in &mut cols {
+                *col *= scale;
+            }
+        }
+        for col in &mut cols {
+            *col = col.clamp(45.0, fixed_max);
+        }
         let col_rects = |r: egui::Rect| {
             let x0 = r.min.x;
             let x1 = x0 + cols[0];
@@ -3358,6 +3372,34 @@ impl App {
                 vis.text_color(),
             );
             p.vline(r.max.x, r.y_range(), vis.widgets.noninteractive.bg_stroke);
+        }
+        for boundary in 0..3 {
+            let x = head.min.x + cols[..=boundary].iter().sum::<f32>();
+            let handle = egui::Rect::from_center_size(
+                egui::pos2(x, head.center().y),
+                egui::vec2(9.0, row_h),
+            );
+            let resp = ui.interact(
+                handle,
+                ui.id().with(("history-column", boundary)),
+                egui::Sense::drag(),
+            );
+            if resp.hovered() || resp.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+                p.vline(
+                    x,
+                    head.y_range(),
+                    egui::Stroke::new(1.5, crate::theme::accent(self.settings.dark_mode)),
+                );
+            }
+            if resp.dragged() {
+                self.history_cols = cols;
+                let before: f32 = cols[..boundary].iter().sum();
+                let remaining_min = 45.0 * (2 - boundary) as f32 + content_min;
+                let max = (w - before - remaining_min).max(45.0);
+                self.history_cols[boundary] =
+                    (cols[boundary] + resp.drag_delta().x).clamp(45.0, max);
+            }
         }
         let mut go = None;
         let h = ui.available_height();

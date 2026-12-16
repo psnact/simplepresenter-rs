@@ -2,6 +2,8 @@
 
 Bible and lyrics projection for Cell Group Bible Study and Fellowships. Runs on Windows x64 and macOS (Apple Silicon and Intel, universal build).
 
+Website and documentation: https://psnact.github.io/simplepresenter-rs/
+
 ## Build and run
 
 ```
