@@ -1,67 +1,113 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SimplePresenter — Bible and lyrics projection</title>
-  <meta name="description" content="SimplePresenter is a lightweight Bible and lyrics projection app for Cell Group Bible Study and Fellowships.">
-  <link rel="icon" href="assets/logo.png">
-  <link rel="stylesheet" href="styles.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SimplePresenter — Bible and Lyrics Projection</title>
+    <meta name="description" content="Download SimplePresenter for Windows or macOS and read the operator documentation for Bible study and fellowship projection.">
+    <meta property="og:title" content="SimplePresenter">
+    <meta property="og:description" content="Bible, lyrics, media, slides, and livestream overlays for Bible studies and fellowships.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://psnact.github.io/simplepresenter-rs/">
+    <meta property="og:image" content="https://psnact.github.io/simplepresenter-rs/assets/app-screenshot.png">
+    <link rel="icon" type="image/png" href="assets/logo.png">
+    <link rel="apple-touch-icon" href="assets/logo.png">
+    <script>document.documentElement.classList.add('js');</script>
+    <script src="assets/site.js?v=20251220-ui3" defer></script>
+    <link rel="stylesheet" href="assets/site.css?v=20251220-ui3">
 </head>
 <body>
-  <nav class="nav">
-    <a class="brand" href="index.html"><img src="assets/logo.png" alt="">SimplePresenter</a>
-    <div class="nav-links">
-      <a href="#download">Download</a>
-      <a href="documentation.html">Documentation</a>
-      <a href="https://github.com/psnact/simplepresenter-rs">GitHub</a>
-    </div>
-  </nav>
+    <header class="site-nav" aria-label="Site navigation">
+        <a class="brand" href="./" aria-label="SimplePresenter home">
+            <img src="assets/logo.png" alt="" width="34" height="34">
+            <span>SimplePresenter</span>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Open navigation menu">
+            <span class="nav-toggle-line" aria-hidden="true"></span>
+            <span class="nav-toggle-line" aria-hidden="true"></span>
+            <span class="nav-toggle-line" aria-hidden="true"></span>
+        </button>
+        <nav class="nav-links" id="primary-navigation" aria-label="Primary">
+            <a href="#download">Download</a>
+            <a href="documentation.html">Documentation</a>
+            <a href="#support">Support</a>
+        </nav>
+    </header>
 
-  <main>
-    <section class="hero">
-      <img src="assets/logo.png" alt="SimplePresenter logo">
-      <div class="eyebrow">For Cell Group Bible Study and Fellowships</div>
-      <h1>Projection, simplified.</h1>
-      <p class="subtitle">A lightweight Bible, lyrics, media, and presentation app for small-group gatherings — with projection output, live-stream text, and a phone remote.</p>
-      <div class="actions">
-        <a class="button primary" href="#download">Download SimplePresenter</a>
-        <a class="button" href="documentation.html">Read the documentation</a>
-      </div>
-    </section>
+    <main>
+        <section class="hero" aria-labelledby="hero-title">
+            <div>
+                <p class="eyebrow">For Bible studies and fellowships</p>
+                <h1 id="hero-title">Bible, lyrics, media, and slides in one place.</h1>
+                <div class="actions" aria-label="Primary actions">
+                    <a class="btn btn-primary" href="#download">Download</a>
+                    <a class="btn btn-secondary" href="documentation.html">Read documentation</a>
+                </div>
+                <p class="microcopy">Windows 10/11 · macOS</p>
+            </div>
 
-    <section class="section" id="download">
-      <h2 class="section-title">Download</h2>
-      <p class="section-lead">Choose the installer for your computer. Both downloads come from the latest GitHub release.</p>
-      <div class="cards">
-        <article class="card download-card">
-          <div class="platform">Windows</div>
-          <h3>Windows x64</h3>
-          <p>Installer for 64-bit Windows. Includes the app, bundled Bibles, fonts, and file associations.</p>
-          <a class="button primary" href="https://github.com/psnact/simplepresenter-rs/releases/latest/download/SimplePresenter-Setup.exe">Download for Windows</a>
-        </article>
-        <article class="card download-card">
-          <div class="platform">macOS</div>
-          <h3>Universal Mac app</h3>
-          <p>One app bundle for Apple Silicon and Intel Macs. Open the zip, then move SimplePresenter to Applications.</p>
-          <a class="button primary" href="https://github.com/psnact/simplepresenter-rs/releases/latest/download/SimplePresenter-macos-universal.zip">Download for Mac</a>
-        </article>
-      </div>
-      <div class="note">If a download has not been published yet, open the <a href="https://github.com/psnact/simplepresenter-rs/releases">Releases page</a> and use the newest available assets.</div>
-    </section>
+            <div class="hero-visual" aria-label="SimplePresenter operator view">
+                <figure class="product-shot">
+                    <img src="assets/app-screenshot.png" alt="SimplePresenter operator window showing Bible search, playlist, and projection preview" width="1024" height="538">
+                    <figcaption class="shot-caption">Operator view</figcaption>
+                </figure>
+            </div>
+        </section>
 
-    <section class="section narrow">
-      <h2 class="section-title">Made for small gatherings.</h2>
-      <p class="section-lead">Search a verse, build a playlist, project lyrics, control media from your phone, and send clean text to your live stream — without a complicated production setup.</p>
-      <div class="cards">
-        <article class="card"><h3>Bible and songs</h3><p>Fast reference lookup, text search, section-based lyrics, and reusable service playlists.</p></article>
-        <article class="card"><h3>Projection control</h3><p>Preview before going live, use a second display, adjust typography, colors, shadows, and backgrounds.</p></article>
-        <article class="card"><h3>Live-stream ready</h3><p>Browser-source overlay output works with streaming software that supports web overlays.</p></article>
-        <article class="card"><h3>Phone remote</h3><p>Control slides and media from another device on the same network.</p></article>
-      </div>
-    </section>
-  </main>
+        <section class="section" id="download" aria-labelledby="download-title">
+            <div class="section-heading">
+                <h2 id="download-title">Download</h2>
+                <p>Choose your platform.</p>
+            </div>
+            <div class="download-grid">
+                <article class="card">
+                    <div class="card-icon card-icon-windows" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.2 5.15 10.65 4.1v7.25H3.2z"/><path d="M11.55 3.95 20.8 2.6v8.75h-9.25z"/><path d="M3.2 12.25h7.45v7.25l-7.45-1.05z"/><path d="M11.55 12.25h9.25v9.2l-9.25-1.3z"/></svg>
+                    </div>
+                    <h3>Windows</h3>
+                    <a class="btn btn-primary" href="https://github.com/psnact/simplepresenter-rs/releases/latest/download/SimplePresenter-Setup.exe">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download for Windows
+                    </a>
+                </article>
 
-  <footer class="footer">SimplePresenter · Bible and lyrics projection for Cell Group Bible Study and Fellowships</footer>
+                <article class="card">
+                    <div class="card-icon card-icon-apple" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.65 12.95c.03-2.04 1.67-3.02 1.75-3.07-.96-1.4-2.45-1.59-2.98-1.61-1.27-.13-2.47.75-3.11.75-.64 0-1.63-.73-2.68-.71-1.38.02-2.65.8-3.36 2.03-1.43 2.48-.36 6.16 1.03 8.18.68.99 1.49 2.1 2.55 2.06 1.02-.04 1.41-.66 2.65-.66 1.24 0 1.59.66 2.68.64 1.11-.02 1.81-1 2.49-1.99.78-1.15 1.1-2.26 1.12-2.32-.02-.01-2.16-.83-2.19-3.3z"/><path d="M14.5 6.45c.57-.69.95-1.65.85-2.6-.82.03-1.81.54-2.4 1.23-.53.61-.99 1.59-.87 2.52.91.07 1.85-.46 2.42-1.15z"/></svg>
+                    </div>
+                    <h3>macOS</h3>
+                    <a class="btn btn-secondary" href="https://github.com/psnact/simplepresenter-rs/releases/latest/download/SimplePresenter-macos-universal.zip">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Download for macOS
+                    </a>
+                </article>
+            </div>
+            <div class="download-links">
+                <a href="https://github.com/psnact/simplepresenter-rs/releases">Release notes and older versions</a>
+                <a href="https://github.com/psnact/simplepresenter-rs">Source code</a>
+            </div>
+        </section>
+
+        <section class="section" id="support" aria-labelledby="support-title">
+            <div class="support-strip">
+                <div>
+                    <h2 id="support-title">Need help?</h2>
+                    <p>Read the documentation for setup and troubleshooting, or open a GitHub issue.</p>
+                </div>
+                <a class="btn btn-secondary" href="https://github.com/psnact/simplepresenter-rs/issues">Open an issue</a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <span>SimplePresenter · Bible and lyrics projection</span>
+            <div class="footer-links">
+                <a href="documentation.html">Documentation</a>
+                <a href="https://github.com/psnact/simplepresenter-rs">Source</a>
+                <a href="https://github.com/psnact/simplepresenter-rs/releases">Releases</a>
+            </div>
+        </div>
+    </footer>
 </body>
 </html>

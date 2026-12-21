@@ -821,6 +821,13 @@ impl App {
                 .add_enabled(sel.is_some(), egui::Button::new("Remove"))
                 .clicked()
                 && let Some(p) = &sel
+                && confirm_action(
+                    "Remove Presentation",
+                    format!(
+                        "Remove “{}” from the presentation library?\n\nThis deletes the imported copy.",
+                        crate::ppt::name_of(p)
+                    ),
+                )
             {
                 if self.deck.as_ref().is_some_and(|d| &d.path == p) {
                     if matches!(self.source, Source::Slide { .. }) {
@@ -2411,16 +2418,24 @@ impl App {
             }
             Some(1) => rename = sel.clone(),
             Some(2) => {
-                if let Some(p) = sel.clone() {
-                    if p.starts_with(paths::media_dir()) && std::fs::remove_file(&p).is_ok() {
-                        let key = p.to_string_lossy().into_owned();
-                        if self.settings.media_aliases.remove(&key).is_some() {
-                            self.save_settings_now();
-                        }
-                        self.media_sel = None;
-                        self.media.stop(media::PREVIEW);
-                        self.status = format!("Deleted {}", p.display());
+                if let Some(p) = sel.clone()
+                    && confirm_action(
+                        "Delete Media",
+                        format!(
+                            "Delete “{}”?\n\nThis also deletes the app's copy of the file.",
+                            self.media_name(&p)
+                        ),
+                    )
+                    && p.starts_with(paths::media_dir())
+                    && std::fs::remove_file(&p).is_ok()
+                {
+                    let key = p.to_string_lossy().into_owned();
+                    if self.settings.media_aliases.remove(&key).is_some() {
+                        self.save_settings_now();
                     }
+                    self.media_sel = None;
+                    self.media.stop(media::PREVIEW);
+                    self.status = format!("Deleted {}", p.display());
                 }
             }
             Some(3) => add = sel.clone(),
@@ -3267,9 +3282,22 @@ impl App {
             sel,
         ) {
             (Some(0), Some(i)) => {
-                self.playlist.items.remove(i);
-                self.playlist_sel = None;
-                self.playlist_dirty = true;
+                let title = self
+                    .playlist
+                    .items
+                    .get(i)
+                    .map(|item| item.title.clone())
+                    .unwrap_or_else(|| "this item".into());
+                if confirm_action(
+                    "Remove Playlist Item",
+                    format!(
+                        "Remove “{title}” from the playlist?\n\nThe source file or library item is not deleted."
+                    ),
+                ) {
+                    self.playlist.items.remove(i);
+                    self.playlist_sel = None;
+                    self.playlist_dirty = true;
+                }
             }
             (Some(1), Some(i)) if i > 0 => {
                 self.playlist.move_item(i, i - 1);
@@ -4284,6 +4312,15 @@ fn open_folder(path: &std::path::Path) {
         let cmd = "xdg-open";
         let _ = std::process::Command::new(cmd).arg(path).spawn();
     }
+}
+
+fn confirm_action(title: &str, message: impl AsRef<str>) -> bool {
+    rfd::MessageDialog::new()
+        .set_title(title)
+        .set_description(message.as_ref())
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
 }
 
 /// A one-line row laid out right to left (buttons first, then a field filling the rest).

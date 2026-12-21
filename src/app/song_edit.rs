@@ -397,6 +397,10 @@ impl App {
                             .add_enabled(sel.is_some(), egui::Button::new("Remove"))
                             .clicked()
                             && let Some(i) = sel
+                            && super::confirm_action(
+                                "Remove Song from Medley",
+                                "Remove the selected song from this medley?",
+                            )
                         {
                             mb.draft.remove(i);
                             mb.selected = None;

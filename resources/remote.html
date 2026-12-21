@@ -1071,7 +1071,9 @@
                     send('plmove', { index: it.index, dir: 1 });
                 });
                 actionTap(row.querySelector('.del'), function() {
-                    send('plremove', { index: it.index });
+                    if (confirm('Remove "' + it.title + '" from the playlist?')) {
+                        send('plremove', { index: it.index });
+                    }
                 });
                 tap(row, function() {
                     send('plitem', { index: it.index });

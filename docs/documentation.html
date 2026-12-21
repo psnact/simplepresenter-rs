@@ -1,472 +1,574 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SimplePresenter Documentation</title>
-  <meta name="description" content="Complete documentation for using SimplePresenter for Bible study, fellowship, projection, live streaming, media, playlists, and remote control.">
-  <link rel="icon" href="assets/logo.png">
-  <link rel="stylesheet" href="styles.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SimplePresenter Documentation</title>
+    <meta name="description" content="Detailed SimplePresenter documentation for Bible study and fellowship projection: installation, content, playlists, live stream output, remote control, settings, shortcuts, updates, and troubleshooting.">
+    <link rel="icon" type="image/png" href="assets/logo.png">
+    <link rel="apple-touch-icon" href="assets/logo.png">
+    <script>document.documentElement.classList.add('js');</script>
+    <script src="assets/site.js?v=20251220-ui3" defer></script>
+    <link rel="stylesheet" href="assets/site.css?v=20251220-ui3">
 </head>
 <body>
-  <nav class="nav">
-    <a class="brand" href="index.html"><img src="assets/logo.png" alt="">SimplePresenter</a>
-    <div class="nav-links">
-      <a href="index.html#download">Download</a>
-      <a href="documentation.html">Documentation</a>
-      <a href="https://github.com/psnact/simplepresenter-rs">GitHub</a>
-    </div>
-  </nav>
-
-  <header class="doc-hero">
-    <div class="eyebrow">Complete guide</div>
-    <h1>Documentation</h1>
-    <p class="subtitle">Everything needed to install, prepare, project, stream, and control SimplePresenter during Cell Group Bible Study and Fellowships.</p>
-  </header>
-
-  <main class="doc-layout">
-    <aside class="toc">
-      <a href="#installation">Installation</a>
-      <a href="#first-launch">First launch</a>
-      <a href="#interface">Interface tour</a>
-      <a href="#bible">Bible verses</a>
-      <a href="#songs">Songs and lyrics</a>
-      <a href="#media">Media library</a>
-      <a href="#powerpoint">PowerPoint</a>
-      <a href="#playlist">Playlist / Order of Service</a>
-      <a href="#projection">Projection</a>
-      <a href="#backgrounds">Backgrounds</a>
-      <a href="#live-stream">Live Stream output</a>
-      <a href="#remote">Phone remote</a>
-      <a href="#history">History, YouTube, Google</a>
-      <a href="#settings">Settings reference</a>
-      <a href="#shortcuts">Keyboard shortcuts</a>
-      <a href="#files">Files and data</a>
-      <a href="#troubleshooting">Troubleshooting</a>
-    </aside>
-
-    <article class="doc-content">
-      <section id="installation">
-        <h2>1. Installation</h2>
-        <h3>Windows</h3>
-        <ol class="steps">
-          <li>Download <strong>SimplePresenter-Setup.exe</strong> from the <a href="index.html#download">download page</a>.</li>
-          <li>Run the installer. If Windows SmartScreen asks for confirmation, choose <strong>More info</strong> → <strong>Run anyway</strong>.</li>
-          <li>Keep the default installation location unless you have a reason to change it.</li>
-          <li>Launch SimplePresenter from the desktop shortcut or Start Menu.</li>
-        </ol>
-        <p>The Windows installer registers <code>.spp</code> playlist files with SimplePresenter, so double-clicking a playlist can open it directly.</p>
-
-        <h3>macOS</h3>
-        <ol class="steps">
-          <li>Download <strong>SimplePresenter-macos-universal.zip</strong>.</li>
-          <li>Open the zip file, then move <strong>SimplePresenter.app</strong> into <strong>Applications</strong>.</li>
-          <li>If macOS blocks the first launch, right-click the app and choose <strong>Open</strong>, then confirm. This is normal for an app distributed outside the App Store.</li>
-          <li>To open playlists by double-click, use the installed copy in Applications rather than a copy left in Downloads.</li>
-        </ol>
-
-        <div class="callout"><strong>Keep the app updated.</strong> Use Help → Check for Updates inside the app, or return to the download page for the newest release.</div>
-      </section>
-
-      <section id="first-launch">
-        <h2>2. First launch and recommended setup</h2>
-        <ol class="steps">
-          <li>Connect the computer to the projector, TV, or secondary display before opening the app when possible.</li>
-          <li>Open <strong>Tools → Settings</strong>.</li>
-          <li>In <strong>Projection</strong>, choose the correct <strong>Projection Display</strong>.</li>
-          <li>Set the output size if your projector or display does not use the default resolution.</li>
-          <li>Open <strong>Backgrounds</strong> and choose the default background for Bible verses and song lyrics.</li>
-          <li>Open <strong>Live Stream Overlay</strong> if you plan to send text to streaming software.</li>
-          <li>Add songs, media, and presentations before the gathering, then arrange them in the Playlist / Order of Service.</li>
-        </ol>
-        <p>SimplePresenter stores its user data separately from the installer. Updating the app does not delete songs, imported media, playlists, settings, or added Bible translations.</p>
-      </section>
-
-      <section id="interface">
-        <h2>3. Interface tour</h2>
-        <h3>Top menus</h3>
-        <ul>
-          <li><strong>File</strong> — create, open, save, and save-as playlists; open Bible or song folders; reload libraries; exit.</li>
-          <li><strong>Tools</strong> — settings, projection display, fullscreen, black screen, Bible search, Live Stream server, overlay URL, phone remote URL, and media fullscreen behavior.</li>
-          <li><strong>Help</strong> — update check and app information.</li>
-        </ul>
-
-        <h3>Main source tabs</h3>
-        <ul>
-          <li><strong>Bible</strong> — find and project scripture.</li>
-          <li><strong>Songs</strong> — find, edit, and project lyrics.</li>
-          <li><strong>Media</strong> — manage images, videos, and audio.</li>
-          <li><strong>PowerPoint</strong> — import and control presentations.</li>
-        </ul>
-
-        <h3>Playlist / Order of Service</h3>
-        <p>The upper-right panel is the service flow. Add Bible passages, songs, media, and presentations here in the order they will be used.</p>
-
-        <h3>Projection Preview</h3>
-        <p>The lower-left preview shows what is currently prepared or live. Use it to confirm the correct text, slide, background, and formatting before projecting.</p>
-
-        <h3>History / YouTube / Google</h3>
-        <p>The lower-right panel contains recently projected items and built-in browser tabs. History entries can be clicked to project them again. YouTube and Google are available for quick reference or media lookup.</p>
-      </section>
-
-      <section id="bible">
-        <h2>4. Working with Bible verses</h2>
-        <h3>Select a translation</h3>
-        <p>Use the translation dropdown at the top of the Bible tab. Bundled translations are loaded automatically. Additional compatible XML Bibles can be placed in the Bible folder and loaded with <strong>File → Reload Songs and Bibles</strong>.</p>
-
-        <h3>Search by reference</h3>
-        <p>Type a reference such as:</p>
-        <ul>
-          <li><code>John 3:16</code> — one verse</li>
-          <li><code>John 3:16-18</code> — a verse range</li>
-          <li><code>Psalm 23</code> — a chapter</li>
-          <li><code>1 Cor 13:4-7</code> — abbreviated book names where recognized</li>
-        </ul>
-        <p>Press Enter or use the search action. The matching verses appear in the results list. Select a verse or range and use <strong>Project</strong> to send it live.</p>
-        <p>The <strong>Max Bible verses per slide</strong> setting is a maximum, not a minimum. Selecting one verse projects one verse; selecting a long range is split or capped according to the setting.</p>
-
-        <h3>Search by words</h3>
-        <p>Use the text search field to find phrases or keywords in the selected translation. This is useful when you remember part of a verse but not its reference.</p>
-
-        <h3>Projecting and advancing verses</h3>
-        <ol class="steps">
-          <li>Find the passage.</li>
-          <li>Select the first verse or range.</li>
-          <li>Press <strong>Project</strong> or the Space key.</li>
-          <li>Use Next/Previous, arrow keys, or PageUp/PageDown to move through the passage.</li>
-          <li>Press Escape or use Clear Overlays when finished.</li>
-        </ol>
-
-        <h3>Adding a passage to the playlist</h3>
-        <p>Use the Add to Playlist action after selecting the verse or range. The playlist keeps the translation, reference, and text needed for the service.</p>
-
-        <h3>Bible text styling</h3>
-        <p>Open Settings → Projection → Bible Text Settings to configure font, size, color, alignment, shadow, outline, and verse highlighting. Bible Reference Settings controls how references appear and which Bible is the default.</p>
-      </section>
-
-      <section id="songs">
-        <h2>5. Songs and lyrics</h2>
-        <h3>Finding songs</h3>
-        <p>Open the Songs tab and type part of a title or lyric. Select a song to preview its sections. Songs are stored as editable files in the Songs folder.</p>
-
-        <h3>Song sections</h3>
-        <p>Songs are divided into sections such as Verse, Chorus, Bridge, and Ending. Select a section to prepare it, then project it. This lets you repeat a chorus or return to a verse without searching again.</p>
-
-        <h3>Projecting lyrics</h3>
-        <ol class="steps">
-          <li>Select the song.</li>
-          <li>Select the section you want to begin with.</li>
-          <li>Project it.</li>
-          <li>Use Next/Previous or the arrow keys to move through sections.</li>
-        </ol>
-
-        <h3>Adding songs to the playlist</h3>
-        <p>Add the song before the service. During the gathering, select it from the playlist rather than searching through the full library.</p>
-
-        <h3>Editing songs</h3>
-        <p>Use the song editor to correct spelling, rearrange sections, or add section markers. Save the song after editing. Reload the library if you edit song files outside the app.</p>
-
-        <h3>Creating a medley</h3>
-        <p>Use the medley builder when multiple songs should be treated as one continuous item. Select the songs and arrange their order before saving the medley.</p>
-
-        <h3>Lyrics styling</h3>
-        <p>Open Settings → Projection → Song Lyrics Settings to control typeface, size, text color, shadow, line spacing, alignment, and section highlight behavior. Line spacing applies between real lyric lines; wrapped text keeps natural spacing so long lines remain readable.</p>
-      </section>
-
-      <section id="media">
-        <h2>6. Media library</h2>
-        <h3>Adding media</h3>
-        <p>You can add images, videos, and audio in either of these ways:</p>
-        <ul>
-          <li>Use the Add Media action in the Media tab.</li>
-          <li>Drag files from your computer directly onto the app window.</li>
-        </ul>
-        <p>When media is added, SimplePresenter copies it into its own media data folder. This protects the service library from broken links if the original file is moved or deleted.</p>
-
-        <h3>Media folders</h3>
-        <p>Use media folders to organize content, such as backgrounds, announcements, worship videos, or audio. Select a folder before importing if the new files belong in that folder.</p>
-
-        <h3>Renaming and deleting media</h3>
-        <p>Rename media when the filename is unclear. Deleting media from the app also deletes the app's managed copy from its data folder, preventing unused files from consuming storage.</p>
-
-        <h3>Playing media</h3>
-        <p>Select a media item and project it. Video and audio playback controls appear when media is live. Use play/pause, seek, volume, and fullscreen behavior as appropriate for the item.</p>
-
-        <h3>Dragging media into the playlist</h3>
-        <p>Drag a media row directly into the Playlist / Order of Service. Drop it on the upper half of an item to insert before that item, or on the lower half to insert after it. You can also drag media onto empty playlist space to append it.</p>
-      </section>
-
-      <section id="powerpoint">
-        <h2>7. PowerPoint presentations</h2>
-        <h3>Importing</h3>
-        <p>Open the PowerPoint tab and add a <code>.pptx</code> file. SimplePresenter imports and renders the slides inside the app, so PowerPoint itself is not required for normal playback.</p>
-
-        <h3>Using slides</h3>
-        <ol class="steps">
-          <li>Select a presentation.</li>
-          <li>Choose the starting slide.</li>
-          <li>Use Start to begin.</li>
-          <li>Use Previous and Next to move through slides.</li>
-          <li>Use End when finished.</li>
-        </ol>
-
-        <h3>Playlist integration</h3>
-        <p>Drag or add a presentation to the playlist. During the service, selecting that playlist item opens the presentation at the correct place. Presentations can also be controlled from the phone remote.</p>
-      </section>
-
-      <section id="playlist">
-        <h2>8. Playlist / Order of Service</h2>
-        <p>The playlist is the running order for the gathering. It can contain Bible passages, songs, media, and presentations.</p>
-
-        <h3>Building a playlist</h3>
-        <ol class="steps">
-          <li>Add each item from its source tab.</li>
-          <li>Drag items into the exact order needed.</li>
-          <li>Select an item to preview or project it.</li>
-          <li>Save the playlist before closing the app.</li>
-        </ol>
-
-        <h3>Reordering items</h3>
-        <p>Drag an item onto another item. Dropping on the top half inserts before it; dropping on the bottom half inserts after it. Songs, media, and PowerPoint items can all be dragged into the playlist.</p>
-
-        <h3>Saving playlists</h3>
-        <ul>
-          <li><strong>Ctrl+S</strong> saves the current playlist.</li>
-          <li><strong>Ctrl+Shift+S</strong> saves it with a new filename.</li>
-          <li><strong>Ctrl+O</strong> opens an existing playlist.</li>
-          <li><strong>Ctrl+N</strong> starts a new playlist.</li>
-        </ul>
-        <p>Playlist files use the <code>.spp</code> extension. They can be copied to another computer, but media or presentations must exist on that computer or be imported there.</p>
-
-        <h3>Per-item Live Stream override</h3>
-        <p>For playlist media, open the Live Stream action to choose what the live-stream overlay receives while the projector continues showing the original media:</p>
-        <ul>
-          <li><strong>Original media</strong> — send the same media to the stream.</li>
-          <li><strong>Different media</strong> — use another image or video for the stream.</li>
-          <li><strong>Custom text</strong> — show formatted text instead of the media.</li>
-          <li><strong>Hide in Live Stream</strong> — keep the stream clear while projecting locally.</li>
-        </ul>
-      </section>
-
-      <section id="projection">
-        <h2>9. Projection output</h2>
-        <h3>Opening the projection display</h3>
-        <p>Enable <strong>Projection Display</strong> in the Tools menu or press <kbd>F5</kbd>. Use <kbd>F11</kbd> for fullscreen projection. Select the correct monitor first in Settings → Projection.</p>
-
-        <h3>Preview versus live output</h3>
-        <p>The preview is for the operator. The projector window is what the room sees. Always confirm the preview before pressing Project, especially after changing backgrounds or typography.</p>
-
-        <h3>Black screen</h3>
-        <p>Press <kbd>B</kbd> or use Tools → Black Screen to hide the output temporarily without clearing the current item. Toggle it again to restore the image.</p>
-
-        <h3>Clearing output</h3>
-        <p>Press <kbd>Esc</kbd> or use Tools → Clear Overlays to remove projected text/media when finished.</p>
-
-        <h3>Text styling</h3>
-        <p>Bible, song, Live Stream, reference, and media text each have their own formatting dialogs. Available controls can include:</p>
-        <ul>
-          <li>Font family and size</li>
-          <li>Text color and alignment</li>
-          <li>Shadow color, opacity, offset, and blur</li>
-          <li>Outline/stroke settings where available</li>
-          <li>Line spacing and padding</li>
-          <li>Highlight appearance for lyric sections</li>
-        </ul>
-        <p>Preview changes before using them in a service. Very large shadows, outlines, or line spacing can reduce readability on small displays.</p>
-      </section>
-
-      <section id="backgrounds">
-        <h2>10. Backgrounds</h2>
-        <h3>Background types</h3>
-        <p>Backgrounds can be solid colors, images, or videos. Choose separate backgrounds for Bible verses and song lyrics, or disable separate backgrounds to use the same one for both.</p>
-
-        <h3>Managed copies</h3>
-        <p>When you choose a background file, SimplePresenter copies it into its own data folder. Changing to another managed background releases the previous copy when it is no longer used, preventing unnecessary storage growth.</p>
-
-        <h3>Preview performance</h3>
-        <p>In Settings → Backgrounds:</p>
-        <ul>
-          <li><strong>Show backgrounds in the preview pane</strong> controls whether backgrounds render in the operator preview.</li>
-          <li><strong>Pause video backgrounds in the preview pane</strong> reduces resource usage by showing a still frame.</li>
-        </ul>
-        <p>If preview backgrounds are hidden, the pause option is disabled because there is no background video to pause. These preview settings do not alter the projection output.</p>
-
-        <h3>Choosing readable combinations</h3>
-        <p>Use dark backgrounds with light text or light backgrounds with dark text. If the background is visually busy, add shadow or reduce background complexity rather than increasing text size excessively.</p>
-      </section>
-
-      <section id="live-stream">
-        <h2>11. Live Stream output</h2>
-        <p>SimplePresenter provides a browser-source overlay for live-streaming software. It works with software that supports web/browser overlays, including OBS, vMix, and similar tools.</p>
-
-        <h3>Enable the server</h3>
-        <ol class="steps">
-          <li>Open Settings → Live Stream Overlay.</li>
-          <li>Enable the Overlay Server.</li>
-          <li>Copy the Landscape URL for normal widescreen output or the Portrait URL for vertical output.</li>
-          <li>Add that URL as a browser source in your streaming software.</li>
-          <li>Set the browser source size to match the canvas resolution configured in SimplePresenter.</li>
-        </ol>
-
-        <h3>URLs</h3>
-        <ul>
-          <li><code>/overlay</code> — landscape Live Stream text output.</li>
-          <li><code>/overlay?portrait</code> — portrait/vertical output.</li>
-          <li><code>/projection.mjpg</code> — motion-JPEG projection stream.</li>
-          <li><code>/remote</code> — phone remote page.</li>
-        </ul>
-        <p>The Tools menu also contains copyable Live Stream overlay and phone remote links. Clicking either link copies it to the clipboard.</p>
-
-        <h3>Overlay transitions and layout</h3>
-        <p>Overlay text slides upward while fading in and slides downward while fading out. Top/bottom padding is balanced so text remains vertically centered. Side padding controls the horizontal safe area.</p>
-
-        <h3>Projection stream</h3>
-        <p>The projection stream URL can be used when you want the stream to mirror the projection output instead of using the text-only overlay.</p>
-
-        <h3>Firewall</h3>
-        <p>If another computer or streaming device cannot connect, allow SimplePresenter through the computer firewall. Both the configured server port and the next port are used.</p>
-      </section>
-
-      <section id="remote">
-        <h2>12. Phone remote</h2>
-        <h3>Connecting</h3>
-        <ol class="steps">
-          <li>Make sure the phone and computer are on the same network.</li>
-          <li>Enable the overlay server.</li>
-          <li>Copy the phone remote URL from Tools or Settings.</li>
-          <li>Open that URL in the phone browser.</li>
-        </ol>
-
-        <h3>What the remote can control</h3>
-        <ul>
-          <li>Move forward and backward through slides or sections.</li>
-          <li>Project playlist items.</li>
-          <li>Control PowerPoint playback.</li>
-          <li>Control media playback, volume, and fullscreen behavior where supported.</li>
-        </ul>
-        <p>The remote is intended as a simple operator control surface, not a full editing interface. Prepare playlists, formatting, and backgrounds on the computer before the gathering.</p>
-      </section>
-
-      <section id="history">
-        <h2>13. History, YouTube, and Google</h2>
-        <h3>History</h3>
-        <p>The History tab records recently projected content. Click an entry to project it again. Use the Types filter to show only certain kinds of content, and use Show Duplicates when repeated entries should remain visible.</p>
-        <p>The Time, Type, and Title column widths are adjustable. Drag the vertical separators in the table header to resize them; Content uses the remaining space.</p>
-
-        <h3>YouTube and Google tabs</h3>
-        <p>These built-in browser tabs are useful for quick lookup. YouTube playback can be projected when supported by the platform. If the embedded browser does not load on Windows, install or repair Microsoft Edge WebView2 Runtime and restart the app.</p>
-      </section>
-
-      <section id="settings">
-        <h2>14. Settings reference</h2>
-        <h3>Projection</h3>
-        <ul>
-          <li><strong>Projection Display</strong> — selects which monitor receives fullscreen output.</li>
-          <li><strong>Song Lyrics Settings</strong> — text and highlight formatting for lyrics.</li>
-          <li><strong>Bible Text Settings</strong> — verse text formatting.</li>
-          <li><strong>Bible Reference Settings</strong> — default Bible and reference formatting/import controls.</li>
-        </ul>
-
-        <h3>Backgrounds</h3>
-        <ul>
-          <li>Use shared or separate Bible/song backgrounds.</li>
-          <li>Select color, image, or video backgrounds.</li>
-          <li>Control preview rendering and video-background resource usage.</li>
-        </ul>
-
-        <h3>Live Stream Overlay</h3>
-        <ul>
-          <li>Enable or disable the overlay server.</li>
-          <li>Copy landscape, portrait, remote, and projection-stream URLs.</li>
-          <li>Choose overlay canvas resolution.</li>
-          <li>Open text, media text, and Bible reference formatting dialogs.</li>
-        </ul>
-
-        <h3>General</h3>
-        <ul>
-          <li><strong>Theme</strong> — dark or light interface.</li>
-          <li><strong>Interface Size</strong> — scales the operator interface.</li>
-          <li><strong>Max Bible verses per slide</strong> — caps long selections.</li>
-          <li><strong>Custom output size</strong> — controls projection rendering dimensions.</li>
-          <li><strong>Overlay server port</strong> — network port for overlay and remote.</li>
-          <li><strong>Updates</strong> — automatic update checking.</li>
-          <li><strong>Data Folder</strong> — location of user data.</li>
-        </ul>
-      </section>
-
-      <section id="shortcuts">
-        <h2>15. Keyboard shortcuts</h2>
-        <table>
-          <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
-          <tbody>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New playlist</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open playlist</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save playlist</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Save playlist as</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Open settings</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Focus Bible reference search</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Focus song search</td></tr>
-            <tr><td><kbd>Alt</kbd>+<kbd>S</kbd></td><td>Open Bible search</td></tr>
-            <tr><td><kbd>F5</kbd></td><td>Toggle projection display</td></tr>
-            <tr><td><kbd>F11</kbd></td><td>Toggle projection fullscreen</td></tr>
-            <tr><td><kbd>Space</kbd></td><td>Project / advance, depending on context</td></tr>
-            <tr><td><kbd>←</kbd> / <kbd>↑</kbd> / <kbd>PageUp</kbd></td><td>Previous slide, verse, or section</td></tr>
-            <tr><td><kbd>→</kbd> / <kbd>↓</kbd> / <kbd>PageDown</kbd></td><td>Next slide, verse, or section</td></tr>
-            <tr><td><kbd>B</kbd></td><td>Toggle black screen</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Clear overlays or leave fullscreen, depending on focus</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section id="files">
-        <h2>16. Files and data</h2>
-        <h3>Playlist files</h3>
-        <p>SimplePresenter playlists use <code>.spp</code>. They are intended to be portable service files, but referenced content must be available on the computer presenting them.</p>
-
-        <h3>Bible files</h3>
-        <p>Compatible XML Bible files live in the Bible folder. Use File → Open Bible Folder to inspect it. After adding or removing files, use File → Reload Songs and Bibles.</p>
-
-        <h3>Song files</h3>
-        <p>Songs live in the Songs folder. Use File → Open Songs Folder to access them. They can be edited inside SimplePresenter or managed externally.</p>
-
-        <h3>Media copies</h3>
-        <p>Imported media and selected backgrounds are copied into app-managed storage. This is intentional: it prevents missing files during a gathering if the original downloads or USB files are moved.</p>
-
-        <h3>Settings</h3>
-        <p>Settings are stored in the per-user application data folder. They include formatting, output, server, background, library, and update preferences.</p>
-      </section>
-
-      <section id="troubleshooting">
-        <h2>17. Troubleshooting</h2>
-        <h3>The projection opens on the wrong display</h3>
-        <p>Open Settings → Projection and choose the correct Projection Display. Restart the projection display after changing it.</p>
-
-        <h3>The overlay or remote does not connect</h3>
-        <ul>
-          <li>Confirm the server is enabled in Settings → Live Stream Overlay.</li>
-          <li>Confirm the computer and other device are on the same network.</li>
-          <li>Copy the URL again from the app; the address may change if the computer changes networks.</li>
-          <li>Allow SimplePresenter through the firewall for both the configured port and the next port.</li>
-        </ul>
-
-        <h3>The live-stream overlay did not update</h3>
-        <p>Refresh the browser source in the streaming software after changing resolution or after installing an updated version of SimplePresenter.</p>
-
-        <h3>Media will not play</h3>
-        <p>Try a common format such as H.264 video or MP3/AAC audio. If one file fails, test another file to determine whether the issue is the specific media encoding.</p>
-
-        <h3>YouTube or Google tabs are blank on Windows</h3>
-        <p>Install or repair Microsoft Edge WebView2 Runtime, then restart SimplePresenter.</p>
-
-        <h3>macOS blocks the app</h3>
-        <p>Move the app to Applications, right-click it, choose Open, and confirm. Do not run the copy still inside the zip or Downloads folder.</p>
-
-        <h3>Songs or Bibles do not appear</h3>
-        <p>Confirm the files are in the correct folder and use File → Reload Songs and Bibles. Bible files must use a supported XML format.</p>
-      </section>
-    </article>
-  </main>
-
-  <footer class="footer"><a href="index.html">← Back to downloads</a></footer>
+    <header class="site-nav" aria-label="Site navigation">
+        <a class="brand" href="./" aria-label="SimplePresenter home">
+            <img src="assets/logo.png" alt="" width="34" height="34">
+            <span>SimplePresenter</span>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Open navigation menu">
+            <span class="nav-toggle-line" aria-hidden="true"></span>
+            <span class="nav-toggle-line" aria-hidden="true"></span>
+            <span class="nav-toggle-line" aria-hidden="true"></span>
+        </button>
+        <nav class="nav-links" id="primary-navigation" aria-label="Primary">
+            <a href="./#download">Download</a>
+            <a href="documentation.html" aria-current="page">Documentation</a>
+            <a href="./#support">Support</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="doc-hero">
+            <p class="eyebrow">Operator documentation</p>
+            <h1>SimplePresenter documentation</h1>
+            <p>This guide covers installation, content preparation, projection, livestream output, remote control, settings, shortcuts, updates, and troubleshooting.</p>
+        </section>
+
+        <div class="doc-layout">
+            <aside class="doc-toc" aria-label="Documentation contents">
+                <strong>Contents</strong>
+                <a href="#overview">Overview</a>
+                <a href="#installation">Installation</a>
+                <a href="#data-files">Data files</a>
+                <a href="#bible">Bible</a>
+                <a href="#songs">Songs</a>
+                <a href="#media">Media</a>
+                <a href="#playlists">Playlists</a>
+                <a href="#powerpoint">PowerPoint</a>
+                <a href="#youtube">YouTube and browser tabs</a>
+                <a href="#projection">Projection output</a>
+                <a href="#live-stream-overlay">Live Stream overlay</a>
+                <a href="#remote">Phone remote</a>
+                <a href="#settings">Settings reference</a>
+                <a href="#shortcuts">Keyboard shortcuts</a>
+                <a href="#updates">Updates</a>
+                <a href="#troubleshooting">Troubleshooting</a>
+                <a href="#support">Support</a>
+            </aside>
+
+            <div class="doc-content">
+                <section class="doc-section" id="overview">
+                    <h2>Overview</h2>
+                    <p>SimplePresenter is a desktop projection application focused on Bible studies, fellowship meetings, and small groups. The operator works in one window while a separate projection output is shown on the audience-facing display.</p>
+                    <p>The main content areas are:</p>
+                    <ul>
+                        <li><strong>Bible</strong> — reference lookup, text search, verse navigation, and projection.</li>
+                        <li><strong>Songs</strong> — lyric library, section selection, song editor, and medley builder.</li>
+                        <li><strong>Media</strong> — image, video, and audio library with preview and playback controls.</li>
+                        <li><strong>PowerPoint</strong> — imported presentations, slide thumbnails, and slide navigation.</li>
+                        <li><strong>Playlist</strong> panel — labeled “Order of Service” in the app and used here as the prepared sequence of items for the meeting.</li>
+                        <li><strong>History, YouTube, and Google</strong> — recent content and built-in browser panes.</li>
+                    </ul>
+                    <p>SimplePresenter can run without an account or cloud service. Internet access is only required for update checks and online content such as YouTube.</p>
+                </section>
+
+                <section class="doc-section" id="installation">
+                    <h2>Installation</h2>
+                    <h3>Windows</h3>
+                    <ol>
+                        <li>Download <code>SimplePresenter-Setup.exe</code>.</li>
+                        <li>Run the installer and complete the setup wizard.</li>
+                        <li>Open <strong>SimplePresenter</strong> from the Start Menu.</li>
+                        <li>Connect the projector or second display before starting the projection output.</li>
+                    </ol>
+                    <p>The installer associates <code>.spp</code> playlist files with SimplePresenter. Double-clicking a saved playlist opens the application with that playlist.</p>
+
+                    <h3>macOS</h3>
+                    <ol>
+                        <li>Download and extract the macOS zip.</li>
+                        <li>Move <strong>SimplePresenter.app</strong> to <code>Applications</code>.</li>
+                        <li>Launch it from <code>Applications</code>.</li>
+                    </ol>
+                    <p>If macOS blocks the first launch because the application was downloaded from the internet, open <strong>System Settings → Privacy &amp; Security</strong> and allow the application there. Only do this for builds downloaded from the official project location.</p>
+
+                    <h3>First launch checklist</h3>
+                    <ol>
+                        <li>Open <strong>Settings</strong> with <code>Ctrl+,</code> (<code>Cmd+,</code> on macOS) or from the menu.</li>
+                        <li>In <strong>Projection</strong>, choose the correct projection display.</li>
+                        <li>Set the font, size, color, shadow, outline, and highlight options for Bible and song text.</li>
+                        <li>In <strong>Backgrounds</strong>, choose the default image or video background.</li>
+                        <li>In <strong>Live Stream Overlay</strong>, confirm the overlay server is enabled if you use live stream output or the phone remote.</li>
+                        <li>Project one Bible verse and one song section as a test.</li>
+                        <li>Open the projection window with <code>F5</code> and toggle fullscreen with <code>F11</code>.</li>
+                    </ol>
+
+                    <h3>Display arrangement</h3>
+                    <p>Use the operating system’s display settings to place the projector or external display where SimplePresenter expects it. In SimplePresenter’s <strong>Projection</strong> settings, select the target display. The operator window should remain on the control display; the projection window should be fullscreen on the audience-facing display.</p>
+                </section>
+
+                <section class="doc-section" id="data-files">
+                    <h2>Data files and locations</h2>
+                    <p>SimplePresenter keeps writable user content in a per-user data folder rather than inside the installation folder. This allows the installed application to remain read-only.</p>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Platform</th><th>Data folder</th></tr></thead>
+                            <tbody>
+                                <tr><td>Windows</td><td><code>%APPDATA%\psnact\SimplePresenter\data</code></td></tr>
+                                <tr><td>macOS</td><td><code>~/Library/Application Support/com.psnact.SimplePresenter</code></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>The exact path is also shown in <strong>Settings → General → Data Folder</strong>, where it can be copied.</p>
+
+                    <h3>Important subfolders</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Folder</th><th>Contents</th></tr></thead>
+                            <tbody>
+                                <tr><td><code>Bible</code></td><td>Bible translation XML files</td></tr>
+                                <tr><td><code>songs</code></td><td>Song <code>.txt</code> and <code>.xml</code> files</td></tr>
+                                <tr><td><code>services</code></td><td>Saved <code>.spp</code> meeting playlists</td></tr>
+                                <tr><td><code>media</code></td><td>Media library folders and files</td></tr>
+                                <tr><td><code>backgrounds</code></td><td>Background images and videos</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3>Legacy content</h3>
+                    <p>On Windows, legacy Bible files in <code>C:\SimplePresenter\Bible</code> are used as a fallback when the newer Bible folder is empty. Legacy playlist files with <code>.service</code> or <code>.spp</code> extensions are imported into the current services folder when SimplePresenter starts.</p>
+
+                    <h3>Backup and migration</h3>
+                    <p>To move SimplePresenter to another computer, copy the whole data folder after closing the application. This preserves Bibles, songs, playlists, media, backgrounds, aliases, and settings. Playlist media references can still break if media files are not copied with the same folder structure, so keep the media library organized before migrating.</p>
+                </section>
+
+                <section class="doc-section" id="bible">
+                    <h2>Bible projection</h2>
+                    <h3>Supported Bible files</h3>
+                    <p>Bible translations are XML files in the <code>Bible</code> data folder. SimplePresenter supports the Zefania-style <code>XMLBIBLE</code> format and the older <code>bible/book/chapter/verse</code> format. Files should be valid XML and UTF-8 encoded.</p>
+                    <p>A minimal Zefania-style file looks like this:</p>
+                    <pre><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;XMLBIBLE biblename="Example Translation"&gt;
+  &lt;BIBLEBOOK bname="John"&gt;
+    &lt;CHAPTER cnumber="3"&gt;
+      &lt;VERS vnumber="16"&gt;For God so loved the world...&lt;/VERS&gt;
+    &lt;/CHAPTER&gt;
+  &lt;/BIBLEBOOK&gt;
+&lt;/XMLBIBLE&gt;</code></pre>
+
+                    <h3>Add or remove a translation</h3>
+                    <ol>
+                        <li>Close SimplePresenter.</li>
+                        <li>Copy the translation <code>.xml</code> file into the <code>Bible</code> folder.</li>
+                        <li>Start SimplePresenter and choose the translation in the Bible tab.</li>
+                    </ol>
+                    <p>The Bible tab also provides controls for importing and removing translation files. Only files inside the Bible folder should be removed from within the app.</p>
+
+                    <h3>Project a reference</h3>
+                    <ol>
+                        <li>Open the <strong>Bible</strong> tab.</li>
+                        <li>Type a reference such as <code>John 3:16</code>, <code>John 3:16-18</code>, <code>Psa 23 11</code>, or <code>Psalm 23</code>.</li>
+                        <li>Press Enter or click <strong>Project</strong>.</li>
+                    </ol>
+                    <p>The chapter and verse can be separated by either a colon or a space. Accepted forms include:</p>
+                    <ul>
+                        <li>Single verse: <code>John 3:16</code> or <code>John 3 16</code></li>
+                        <li>Verse range: <code>John 3:16-18</code> or <code>Psa 23 11-13</code></li>
+                        <li>Chapter only: <code>Psalm 23</code> or <code>John 3</code></li>
+                        <li>Abbreviated or compact book names: <code>Psa 23 11</code>, <code>jhn3:16</code>, or <code>psa23 1</code></li>
+                    </ul>
+                    <p>If a chapter is entered without a verse, the chapter preview is shown so a verse can be selected.</p>
+
+                    <h3>Search by text</h3>
+                    <p>Use the text search field for words or phrases, then select a result. Search results can be projected directly or added to the playlist.</p>
+
+                    <h3>Verses per slide</h3>
+                    <p><strong>Settings → General → Max Bible verses per slide</strong> limits how many verses are combined into one projected slide. For example, when the value is <code>1</code>, projecting <code>John 3:16-18</code> starts with only John 3:16. Next moves to verse 17. This limit applies to typed references, playlist items, remote commands, and verse navigation.</p>
+
+                    <h3>Verse navigation</h3>
+                    <p>Use <strong>Previous</strong> and <strong>Next</strong>, the arrow keys, or Page Up/Page Down to move through a passage. Navigation continues across chapter boundaries when the passage reaches the end or beginning of a chapter.</p>
+                </section>
+
+                <section class="doc-section" id="songs">
+                    <h2>Songs and lyrics</h2>
+                    <h3>Song library</h3>
+                    <p>Songs are loaded from the <code>songs</code> data folder. Both <code>.txt</code> and <code>.xml</code> files are supported. In a simple text file, blank lines separate lyric sections and the filename becomes the song title.</p>
+                    <pre><code>Amazing grace how sweet the sound
+That saved a wretch like me
+
+I once was lost but now am found
+Was blind but now I see</code></pre>
+
+                    <h3>Project a song section</h3>
+                    <ol>
+                        <li>Open the <strong>Songs</strong> tab.</li>
+                        <li>Search or select a song.</li>
+                        <li>Select the desired section.</li>
+                        <li>Click <strong>Project</strong> or press <code>Space</code>.</li>
+                    </ol>
+                    <p>Use Previous and Next to step through sections while live.</p>
+
+                    <h3>Song editor</h3>
+                    <p>The built-in editor can create and edit songs. Section labels such as <code>[Verse]</code> and <code>[Chorus]</code> organize the song and give the operator clearer section names. Save the song, then refresh or reopen the library if it does not appear immediately.</p>
+
+                    <h3>Medleys</h3>
+                    <p>The medley builder combines selected sections from multiple songs into one projected sequence. Medleys can be added to the playlist like ordinary songs and are marked in the library.</p>
+
+                    <h3>Add songs manually</h3>
+                    <ol>
+                        <li>Create a UTF-8 <code>.txt</code> file in the <code>songs</code> folder.</li>
+                        <li>Separate sections with blank lines.</li>
+                        <li>Start or refresh SimplePresenter.</li>
+                    </ol>
+                </section>
+
+                <section class="doc-section" id="media">
+                    <h2>Media library</h2>
+                    <h3>Supported formats</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Type</th><th>Extensions</th></tr></thead>
+                            <tbody>
+                                <tr><td>Images</td><td><code>png</code>, <code>jpg</code>, <code>jpeg</code>, <code>bmp</code>, <code>gif</code>, <code>webp</code></td></tr>
+                                <tr><td>Videos</td><td><code>mp4</code>, <code>m4v</code>, <code>mov</code>, <code>webm</code>, <code>mkv</code></td></tr>
+                                <tr><td>Audio</td><td><code>mp3</code>, <code>m4a</code>, <code>aac</code>, <code>wav</code>, <code>flac</code>, <code>ogg</code>, <code>opus</code>, <code>aiff</code>, <code>aif</code></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>For the most reliable video playback, use H.264-encoded MP4 at 1080p. Very high-resolution or high-bitrate files should be tested on the actual projection computer before the meeting.</p>
+
+                    <h3>Import and organize media</h3>
+                    <p>Use the Media tab to import files or drag files into the library. Media can be organized into folders. Folders can be created, renamed, and deleted from the media panel. Moving a file inside the app keeps SimplePresenter’s display metadata aligned with the new location.</p>
+
+                    <h3>Rename a media item</h3>
+                    <p>Renaming a media item changes its display alias inside SimplePresenter; it does not rename the file on disk. This is intentional: saved playlists continue to reference the original file path and do not break when the display name changes.</p>
+
+                    <h3>Preview and playback</h3>
+                    <p>Select an item to preview it. Projected videos and audio items use the media transport controls for play/pause, seek, volume, loop, and fullscreen overlay behavior. The operator preview can pause video backgrounds to save resources without affecting the live projection output.</p>
+                </section>
+
+                <section class="doc-section" id="playlists">
+                    <h2>Playlists and meeting order</h2>
+                    <h3>Create and edit a playlist</h3>
+                    <p>The playlist is the prepared order for the meeting. Add Bible passages, songs, media items, YouTube items, or presentations, then arrange them with drag-and-drop or the Move Up/Move Down controls.</p>
+                    <ul>
+                        <li><code>Ctrl+N</code> starts a new playlist.</li>
+                        <li><code>Ctrl+O</code> opens a saved playlist.</li>
+                        <li><code>Ctrl+S</code> saves the current playlist.</li>
+                        <li><code>Ctrl+Shift+S</code> uses Save As.</li>
+                    </ul>
+                    <p>Playlists are saved as <code>.spp</code> files. They contain item references and metadata, not copies of the underlying media or presentations. Legacy <code>.service</code> files can still be opened and are imported from older data locations.</p>
+
+                    <h3>Open a playlist by double-clicking</h3>
+                    <p>On Windows, the installer associates <code>.spp</code> files with SimplePresenter. Double-clicking a playlist opens the application with that file. Portable builds can register the type for the current user without taking the extension away from another application.</p>
+
+                    <h3>Media Live Stream overrides</h3>
+                    <p>A media item in the playlist can have a different livestream representation without changing what the projector shows. Select the item and use <strong>Live Stream Overlay</strong> or its context menu.</p>
+                    <ul>
+                        <li><strong>Original media</strong> — the live stream mirrors the playlist media normally.</li>
+                        <li><strong>Different media</strong> — the projector shows the original item while the live stream shows another image or video.</li>
+                        <li><strong>Custom text</strong> — the live stream shows formatted text instead of the media. The initial text is the item title.</li>
+                        <li><strong>Hide in live stream</strong> — the projector continues showing the media while the live stream overlay shows nothing for it.</li>
+                    </ul>
+                    <p>Custom media text uses <strong>Settings → Live Stream Overlay → Media Text Formatting</strong>, independently from ordinary Bible/song overlay text.</p>
+                </section>
+
+                <section class="doc-section" id="powerpoint">
+                    <h2>PowerPoint presentations</h2>
+                    <h3>Import a deck</h3>
+                    <p>Open the <strong>PowerPoint</strong> tab and import a <code>.pptx</code> file. SimplePresenter renders the presentation in-process with DeckCraft; Microsoft PowerPoint and LibreOffice are not required for the current <code>.pptx</code> workflow.</p>
+
+                    <h3>Project slides</h3>
+                    <ol>
+                        <li>Select a deck from the presentation library.</li>
+                        <li>Wait for thumbnails to render. Large decks may populate progressively.</li>
+                        <li>Select the first slide or use the slide controls to start.</li>
+                        <li>Use Next/Previous, the slide grid, the playlist, or the phone remote to navigate.</li>
+                    </ol>
+                    <p>Presentations can be added to the meeting playlist. When activated, SimplePresenter switches to the presentation workflow and projects the selected deck.</p>
+
+                    <h3>Fonts and layout</h3>
+                    <p>Open-licence metric-compatible fonts are bundled for common Office font substitutions. This reduces layout differences when the original Microsoft fonts are unavailable. Complex PowerPoint animations, transitions, embedded media, and some effects may not be reproduced exactly because slides are rendered as static images.</p>
+
+                    <h3>Legacy files</h3>
+                    <p>Use <code>.pptx</code> for best results. Older binary <code>.ppt</code> files should be converted to <code>.pptx</code> before import.</p>
+                </section>
+
+                <section class="doc-section" id="youtube">
+                    <h2>YouTube and browser tabs</h2>
+                    <p>Supported builds include YouTube and Google browser panes using the operating system webview. These panes require internet access.</p>
+                    <h3>YouTube playback</h3>
+                    <p>YouTube items can be prepared in the browser pane and added to the playlist. When projected, playback is shown in a borderless player window so the operator interface does not appear on the projection output.</p>
+                    <h3>Operational notes</h3>
+                    <ul>
+                        <li>Test the video, network connection, audio level, and advertisements before the meeting.</li>
+                        <li>Downloaded local media is more reliable than streaming when the venue network is unpredictable.</li>
+                        <li>YouTube availability and playback behavior are controlled by YouTube and may change independently of SimplePresenter.</li>
+                    </ul>
+                </section>
+
+                <section class="doc-section" id="projection">
+                    <h2>Projection output</h2>
+                    <h3>Open and position the projection window</h3>
+                    <p>Press <code>F5</code> or use the menu to open the projection display. Move it to the audience-facing display and press <code>F11</code> for fullscreen. The preferred display can also be selected in <strong>Settings → Projection</strong>.</p>
+
+                    <h3>Clear and black screen</h3>
+                    <ul>
+                        <li><code>Esc</code> clears the current overlay content.</li>
+                        <li><code>B</code> toggles a black screen while keeping the application state intact.</li>
+                    </ul>
+
+                    <h3>Preview behavior</h3>
+                    <p>The operator preview is a control-view approximation of the projection output. Settings can hide backgrounds or pause video backgrounds in the preview to reduce resource use. These preview-saving options do not change the actual projection output.</p>
+
+                    <h3>Output size</h3>
+                    <p><strong>Settings → General → Custom output size</strong> controls the internal output dimensions. Use the projector’s native resolution when possible. If output appears soft or incorrectly scaled, check both this setting and the operating system display scaling.</p>
+                </section>
+
+                <section class="doc-section" id="live-stream-overlay">
+                    <h2>Live Stream browser overlay</h2>
+                    <p>SimplePresenter includes a local overlay server for livestream software. The overlay has a transparent background and can be placed above camera or capture sources in streaming software.</p>
+
+                    <h3>URLs</h3>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Purpose</th><th>URL pattern</th></tr></thead>
+                            <tbody>
+                                <tr><td>Landscape overlay</td><td><code>http://&lt;computer&gt;:8080/overlay</code></td></tr>
+                                <tr><td>Portrait overlay</td><td><code>http://&lt;computer&gt;:8080/overlay?portrait</code></td></tr>
+                                <tr><td>Projection stream</td><td><code>http://&lt;computer&gt;:8080/projection.mjpg</code></td></tr>
+                                <tr><td>Phone remote</td><td><code>http://&lt;computer&gt;:8080/remote</code></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>Use the computer’s LAN address when opening the remote from another device. If the streaming software is on the same computer, <code>localhost</code> normally works for the overlay.</p>
+
+                    <h3>Live stream setup</h3>
+                    <ol>
+                        <li>Open SimplePresenter and confirm the overlay server is enabled.</li>
+                        <li>In your streaming software, add a <strong>Browser</strong> source.</li>
+                        <li>Set the URL to the landscape or portrait overlay URL.</li>
+                        <li>Set the browser source size to match the overlay canvas, normally <code>1920×1080</code>.</li>
+                        <li>Place the browser source above the camera or capture source.</li>
+                        <li>Project a Bible verse or song and confirm the overlay updates.</li>
+                    </ol>
+
+                    <h3>Ports and firewall</h3>
+                    <p>The HTTP overlay uses the configured port, normally <code>8080</code>. The websocket used by the remote and synchronization channel uses the next port, normally <code>8081</code>. If another device cannot connect, allow SimplePresenter through the firewall for both ports.</p>
+
+                    <h3>Overlay resolution and formatting</h3>
+                    <p><strong>Settings → Live Stream Overlay</strong> contains the canvas resolution, ordinary text formatting, media-text formatting, and Bible-reference formatting. After changing canvas resolution, refresh or recreate the live stream browser source.</p>
+
+                    <h3>Projection stream</h3>
+                    <p>The <code>/projection.mjpg</code> endpoint provides a motion-JPEG copy of the projection output. It can be used when a capture source needs the projected image rather than the formatted text overlay.</p>
+                </section>
+
+                <section class="doc-section" id="remote">
+                    <h2>Phone and tablet remote</h2>
+                    <h3>Connect</h3>
+                    <ol>
+                        <li>Connect the phone or tablet to the same network as the computer.</li>
+                        <li>Open SimplePresenter.</li>
+                        <li>Open <code>http://&lt;computer-address&gt;:8080/remote</code> on the device.</li>
+                        <li>Tap <strong>Connect</strong>.</li>
+                    </ol>
+                    <p>The exact remote address can be copied from <strong>Settings → Live Stream Overlay</strong>.</p>
+
+                    <h3>Remote capabilities</h3>
+                    <ul>
+                        <li>Project and navigate Bible passages.</li>
+                        <li>Select songs and song sections.</li>
+                        <li>Select media and control media playback.</li>
+                        <li>Open playlist items and reorder or remove entries where supported.</li>
+                        <li>Navigate PowerPoint slides.</li>
+                        <li>Use Previous, Next, and Clear.</li>
+                    </ul>
+                    <p>The remote uses a websocket on the port after the HTTP port. With the default HTTP port <code>8080</code>, the websocket port is <code>8081</code>. Both must be reachable.</p>
+
+                    <h3>Reliability notes</h3>
+                    <p>Use a dedicated local network where possible. If the phone sleeps or the network drops, reopen the remote page and reconnect. The remote attempts to keep the screen awake while it is open, but browser support for wake-lock varies.</p>
+                </section>
+
+                <section class="doc-section" id="settings">
+                    <h2>Settings reference</h2>
+                    <h3>Projection</h3>
+                    <ul>
+                        <li><strong>Projection Display</strong> — chooses the monitor used for fullscreen projection.</li>
+                        <li><strong>Bible Text</strong> — configures projection styling for Bible verses.</li>
+                        <li><strong>Song Text</strong> — configures projection styling for lyrics.</li>
+                        <li><strong>Preview resource options</strong> — reduce background/video work in the operator preview without changing live output.</li>
+                    </ul>
+
+                    <h3>Backgrounds</h3>
+                    <p>Choose image, video, or color backgrounds for Bible and song projection. Backgrounds can be shared or separated by content type depending on the current settings.</p>
+
+                    <h3>Live Stream Overlay</h3>
+                    <ul>
+                        <li><strong>Overlay Server</strong> — enables or disables the local server.</li>
+                        <li><strong>Landscape/Portrait URLs</strong> — copy the correct live stream browser source URL.</li>
+                        <li><strong>Remote URL</strong> — copy the phone/tablet remote address.</li>
+                        <li><strong>Projection Stream URL</strong> — copy the motion-JPEG stream address.</li>
+                        <li><strong>Canvas Resolution</strong> — choose the overlay coordinate size.</li>
+                        <li><strong>Text Formatting</strong> — style ordinary overlay text.</li>
+                        <li><strong>Media Text Formatting</strong> — style custom text used by playlist media overrides.</li>
+                        <li><strong>Bible Reference Formatting</strong> — style Bible references in the overlay.</li>
+                    </ul>
+
+                    <h3>General</h3>
+                    <ul>
+                        <li><strong>Theme and interface size</strong> — adjust operator UI appearance.</li>
+                        <li><strong>Max Bible verses per slide</strong> — caps grouped Bible references.</li>
+                        <li><strong>Custom output size</strong> — sets internal projection dimensions.</li>
+                        <li><strong>Overlay server port</strong> — changes the base port when <code>8080</code> is unavailable.</li>
+                        <li><strong>Check for updates on start</strong> — enables the update check.</li>
+                        <li><strong>Data Folder</strong> — shows and copies the user data path.</li>
+                    </ul>
+                    <div class="note">Changing the overlay port also changes the websocket port: the websocket always uses the next port number. Restart the server after changing the port.</div>
+                </section>
+
+                <section class="doc-section" id="shortcuts">
+                    <h2>Keyboard shortcuts</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+                            <tbody>
+                                <tr><td><code>Ctrl+N</code></td><td>New playlist</td></tr>
+                                <tr><td><code>Ctrl+O</code></td><td>Open playlist</td></tr>
+                                <tr><td><code>Ctrl+S</code></td><td>Save playlist</td></tr>
+                                <tr><td><code>Ctrl+Shift+S</code></td><td>Save playlist as</td></tr>
+                                <tr><td><code>Ctrl+B</code> or <code>Alt+S</code></td><td>Focus Bible reference/search</td></tr>
+                                <tr><td><code>Ctrl+L</code></td><td>Focus song search</td></tr>
+                                <tr><td><code>Ctrl+,</code></td><td>Open settings</td></tr>
+                                <tr><td><code>Space</code></td><td>Project the selected song section or Bible verse</td></tr>
+                                <tr><td><code>←</code>, <code>↑</code>, <code>Page Up</code></td><td>Previous item, verse, section, or slide</td></tr>
+                                <tr><td><code>→</code>, <code>↓</code>, <code>Page Down</code></td><td>Next item, verse, section, or slide</td></tr>
+                                <tr><td><code>Esc</code></td><td>Clear projected overlays</td></tr>
+                                <tr><td><code>B</code></td><td>Toggle black screen</td></tr>
+                                <tr><td><code>F5</code></td><td>Open or close the projection display</td></tr>
+                                <tr><td><code>F11</code></td><td>Toggle projection fullscreen</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>On macOS, use <code>Cmd</code> in place of <code>Ctrl</code> for the control-key shortcuts.</p>
+                </section>
+
+                <section class="doc-section" id="updates">
+                    <h2>Updates and update feeds</h2>
+                    <h3>Windows</h3>
+                    <p>Windows builds can check a small machine-readable <code>update.json</code> file in the project repository. It contains the latest version number, installer download URL, and release notes. When a newer version is found, the app can download the installer and start the update process.</p>
+
+                    <h3>macOS</h3>
+                    <p>The <code>appcast.xml</code> file in this website folder is a machine-readable update feed for macOS builds that use the Sparkle update framework. It tells the application which macOS version is current and where the signed update archive is located.</p>
+                    <p>The feed is not intended to be opened manually by users, which is why it is not linked as a normal download. Users should use the macOS download button or the in-app update flow when available.</p>
+
+                    <h3>Manual updates</h3>
+                    <p>If automatic updating is unavailable, download the latest installer or archive manually, close SimplePresenter, and install or replace the application. User content remains in the per-user data folder and is not normally removed by reinstalling.</p>
+                </section>
+
+                <section class="doc-section" id="troubleshooting">
+                    <h2>Troubleshooting</h2>
+                    <h3>The app does not start</h3>
+                    <ul>
+                        <li>Reinstall using the latest official installer.</li>
+                        <li>Check whether security software blocked the application.</li>
+                        <li>On Windows, inspect <code>crash.log</code> in the data folder if it exists.</li>
+                    </ul>
+
+                    <h3>A playlist does not open by double-clicking</h3>
+                    <ul>
+                        <li>Confirm the file has a <code>.spp</code> extension.</li>
+                        <li>Reinstall SimplePresenter so the Windows file association is registered.</li>
+                        <li>If using a portable build, open SimplePresenter once so it can register the type for the current user.</li>
+                        <li>If another application owns <code>.spp</code>, SimplePresenter will not steal the association.</li>
+                    </ul>
+
+                    <h3>Bible translations do not appear</h3>
+                    <ul>
+                        <li>Confirm the files are XML and use a supported format.</li>
+                        <li>Confirm they are in the Bible data folder.</li>
+                        <li>Check that the XML is valid UTF-8.</li>
+                        <li>Restart SimplePresenter after copying files manually.</li>
+                    </ul>
+
+                    <h3>Songs do not appear</h3>
+                    <ul>
+                        <li>Confirm the files are in the <code>songs</code> data folder.</li>
+                        <li>Use <code>.txt</code> or <code>.xml</code> extensions.</li>
+                        <li>Use the refresh control or restart the app after manual changes.</li>
+                    </ul>
+
+                    <h3>Media is missing after moving to another computer</h3>
+                    <p>Playlists reference file paths. Copy the media library with the same folder structure, then verify the paths inside SimplePresenter. Media display aliases do not replace the underlying file paths.</p>
+
+                    <h3>Video stutters or does not play</h3>
+                    <ul>
+                        <li>Convert the file to H.264 MP4.</li>
+                        <li>Use 1080p rather than 4K unless the hardware has been tested.</li>
+                        <li>Check graphics drivers and available disk performance.</li>
+                        <li>Test the exact file on the projection computer before the meeting.</li>
+                    </ul>
+
+                    <h3>Projection appears on the wrong display</h3>
+                    <ol>
+                        <li>Open <strong>Settings → Projection</strong>.</li>
+                        <li>Select the correct projection display.</li>
+                        <li>Close and reopen the projection window with <code>F5</code>.</li>
+                        <li>Use <code>F11</code> for fullscreen.</li>
+                    </ol>
+
+                    <h3>Live stream overlay does not load</h3>
+                    <ul>
+                        <li>Confirm SimplePresenter is running.</li>
+                        <li>Confirm the overlay server is enabled.</li>
+                        <li>Open the overlay URL in a normal browser on the same computer.</li>
+                        <li>Check that no other application is using the configured port.</li>
+                        <li>Confirm the live stream browser source dimensions match the overlay canvas.</li>
+                    </ul>
+
+                    <h3>Live stream overlay loads but does not update</h3>
+                    <ul>
+                        <li>Refresh the live stream browser source cache.</li>
+                        <li>Remove and recreate the browser source after changing overlay resolution.</li>
+                        <li>Confirm the configured overlay port and websocket port are not blocked.</li>
+                    </ul>
+
+                    <h3>Phone remote does not connect</h3>
+                    <ul>
+                        <li>Confirm both devices are on the same network.</li>
+                        <li>Use the computer’s LAN address, not <code>localhost</code>, on the phone.</li>
+                        <li>Allow SimplePresenter through the firewall for ports <code>8080</code> and <code>8081</code>, or the configured equivalents.</li>
+                        <li>Disable guest-network client isolation if the router prevents devices from seeing each other.</li>
+                    </ul>
+
+                    <h3>PowerPoint rendering problems</h3>
+                    <ul>
+                        <li>Use <code>.pptx</code>, not legacy <code>.ppt</code>.</li>
+                        <li>Flatten or replace unsupported effects if a slide renders incorrectly.</li>
+                        <li>Install or provide the original fonts if exact typography is required.</li>
+                        <li>Re-import the file after editing it in PowerPoint.</li>
+                    </ul>
+                </section>
+
+                <section class="doc-section" id="support">
+                    <h2>Support</h2>
+                    <p>For bugs and feature requests, open an issue on GitHub:</p>
+                    <p><a href="https://github.com/psnact/simplepresenter-rs/issues">https://github.com/psnact/simplepresenter-rs/issues</a></p>
+                    <p>Include the operating system, SimplePresenter version, what you expected, what happened, and exact reproduction steps. For media or rendering problems, include the file type, resolution, codec, and whether the problem also occurs in the operator preview.</p>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <span>SimplePresenter documentation</span>
+            <div class="footer-links">
+                <a href="./">Home</a>
+                <a href="./#download">Download</a>
+                <a href="https://github.com/psnact/simplepresenter-rs">Source</a>
+            </div>
+        </div>
+    </footer>
 </body>
 </html>
