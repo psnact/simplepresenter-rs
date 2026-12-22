@@ -1,7 +1,7 @@
 ; Inno Setup script for the Rust build. Expects dist\SimplePresenter\ with SimplePresenter.exe and
 ; resources\ (the GitHub Actions workflow creates it). Build: iscc /DAppVer=2.0.0 packaging\SimplePresenter.iss
 #ifndef AppVer
-#define AppVer "2.0.1"
+#define AppVer "2.0.2"
 #endif
 
 [Setup]
@@ -11,8 +11,8 @@ AppName=SimplePresenter
 AppVersion={#AppVer}
 AppPublisher=ZaelyApps
 AppPublisherURL=https://github.com/psnact
-AppSupportURL=https://github.com/psnact/SimplePresenter/issues
-AppUpdatesURL=https://github.com/psnact/SimplePresenter/releases
+AppSupportURL=https://github.com/psnact/simplepresenter-rs/issues
+AppUpdatesURL=https://github.com/psnact/simplepresenter-rs/releases
 VersionInfoCompany=ZaelyApps
 VersionInfoDescription=SimplePresenter - Bible and lyrics projection for Cell Group Bible Study and Fellowships
 VersionInfoVersion={#AppVer}

@@ -454,16 +454,18 @@ Was blind but now I see</code></pre>
                 </section>
 
                 <section class="doc-section" id="updates">
-                    <h2>Updates and update feeds</h2>
+                    <h2>Updates</h2>
+                    <p>SimplePresenter checks the latest official GitHub release. Enable <strong>Settings → General → Check for updates on start</strong> for automatic checks, or use <strong>Help → Check for Updates…</strong> at any time.</p>
+                    <p>When a newer version is available, choose <strong>Download Update</strong>. The app downloads the correct Windows or macOS file automatically and shows its progress.</p>
+
                     <h3>Windows</h3>
-                    <p>Windows builds can check a small machine-readable <code>update.json</code> file in the project repository. It contains the latest version number, installer download URL, and release notes. When a newer version is found, the app can download the installer and start the update process.</p>
+                    <p>After the download finishes, choose <strong>Install Update</strong>. SimplePresenter closes, the installer opens, and you follow the installer prompts. Songs, Bibles, playlists, settings, media, and backgrounds remain in the per-user data folder.</p>
 
                     <h3>macOS</h3>
-                    <p>The <code>appcast.xml</code> file in this website folder is a machine-readable update feed for macOS builds that use the Sparkle update framework. It tells the application which macOS version is current and where the signed update archive is located.</p>
-                    <p>The feed is not intended to be opened manually by users, which is why it is not linked as a normal download. Users should use the macOS download button or the in-app update flow when available.</p>
+                    <p>After the download finishes, choose <strong>Open Updated App Folder</strong>. Quit SimplePresenter, then drag the downloaded <strong>SimplePresenter.app</strong> into <strong>Applications</strong> and replace the older copy. macOS does not permit the running application to replace itself safely without a separate signed updater framework.</p>
 
                     <h3>Manual updates</h3>
-                    <p>If automatic updating is unavailable, download the latest installer or archive manually, close SimplePresenter, and install or replace the application. User content remains in the per-user data folder and is not normally removed by reinstalling.</p>
+                    <p>If in-app updating is unavailable, download the latest installer or archive manually, close SimplePresenter, and install or replace the application. User content remains in the per-user data folder and is not normally removed by reinstalling.</p>
                 </section>
 
                 <section class="doc-section" id="troubleshooting">

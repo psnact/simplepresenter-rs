@@ -28,7 +28,7 @@ User data (Bibles, songs, services, media, settings.json) lives in the per-user 
 | YouTube and Google tabs (WebView2 / WKWebView via wry), YouTube projection in a borderless player window | Done (Windows, macOS) |
 | Song editor ([Chorus]-style markers), medley builder, delete songs | Done |
 | Settings: Bible/Song style, Live Stream Overlay URLs, general (theme, interface size, output size, port) | Done |
-| Update check (same `update.json` format; Help > Check for Updates) | Done |
+| In-app update check/download from latest GitHub release (Help > Check for Updates) | Done |
 
 ## Shortcuts
 

@@ -182,6 +182,9 @@ pub struct App {
     update_rx: Option<std::sync::mpsc::Receiver<crate::update::Outcome>>,
     update_manual: bool,
     update_found: Option<crate::update::Release>,
+    update_download_rx: Option<std::sync::mpsc::Receiver<crate::update::DownloadEvent>>,
+    update_download_progress: Option<(u64, u64)>,
+    update_downloaded: Option<PathBuf>,
     saved_settings: String,
     autosave_at: f64,
 }
@@ -387,6 +390,9 @@ impl App {
             update_rx: None,
             update_manual: false,
             update_found: None,
+            update_download_rx: None,
+            update_download_progress: None,
+            update_downloaded: None,
             saved_settings: String::new(),
             autosave_at: 0.0,
             startup_maximize_pending: true,
@@ -3792,7 +3798,12 @@ impl App {
         {
             self.update_rx = None;
             match result {
-                Ok(Some(r)) => self.update_found = Some(r),
+                Ok(Some(r)) => {
+                    self.update_found = Some(r);
+                    self.update_download_rx = None;
+                    self.update_download_progress = None;
+                    self.update_downloaded = None;
+                }
                 Ok(None) if self.update_manual => {
                     self.status =
                         format!("SimplePresenter {} is up to date.", crate::update::VERSION)
@@ -3802,34 +3813,120 @@ impl App {
             }
             self.update_manual = false;
         }
+
+        let mut events = Vec::new();
+        if let Some(rx) = &self.update_download_rx {
+            while let Ok(event) = rx.try_recv() {
+                events.push(event);
+            }
+        }
+        for event in events {
+            match event {
+                crate::update::DownloadEvent::Progress { done, total } => {
+                    self.update_download_progress = Some((done, total));
+                }
+                crate::update::DownloadEvent::Finished(result) => {
+                    self.update_download_rx = None;
+                    self.update_download_progress = None;
+                    match result {
+                        Ok(path) => {
+                            self.update_downloaded = Some(path);
+                            self.status = "Update downloaded".into();
+                        }
+                        Err(e) => self.status = format!("Update download failed: {e}"),
+                    }
+                }
+            }
+        }
+
         let Some(r) = self.update_found.clone() else {
             return;
         };
         let mut open = true;
         let mut close = false;
+        let downloading = self.update_download_rx.is_some();
+        let progress = self.update_download_progress;
+        let downloaded = self.update_downloaded.clone();
         egui::Window::new("Update Available")
             .open(&mut open)
             .collapsible(false)
+            .resizable(false)
             .show(ctx, |ui| {
+                ui.set_width(430.0);
                 ui.label(format!(
                     "SimplePresenter {} is available (you have {}).",
                     r.version,
                     crate::update::VERSION
                 ));
-                if !r.notes.is_empty() {
-                    ui.separator();
-                    ui.label(&r.notes);
-                }
+                ui.hyperlink_to("View release notes", &r.release_url);
                 ui.separator();
-                ui.horizontal(|ui| {
-                    if !r.download_url.is_empty() && ui.button("Download").clicked() {
-                        ctx.open_url(egui::OpenUrl::new_tab(&r.download_url));
-                        close = true;
+
+                if let Some(path) = downloaded {
+                    if cfg!(windows) {
+                        ui.label("The installer is ready. SimplePresenter will close so the update can be installed.");
+                    } else if cfg!(target_os = "macos") {
+                        ui.label("The updated app is ready. Open its folder, quit SimplePresenter, then drag the updated app into Applications and replace the old version.");
                     }
-                    if ui.button("Later").clicked() {
-                        close = true;
+                    ui.horizontal(|ui| {
+                        let label = if cfg!(windows) {
+                            "Install Update"
+                        } else if cfg!(target_os = "macos") {
+                            "Open Updated App Folder"
+                        } else {
+                            "Open Download"
+                        };
+                        if ui.button(label).clicked() {
+                            match crate::update::open_downloaded(&path) {
+                                Ok(crate::update::OpenedUpdate::WindowsInstaller) => {
+                                    self.save_settings_now();
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                    close = true;
+                                }
+                                Ok(crate::update::OpenedUpdate::MacDownload) => {
+                                    self.status = "Downloaded update opened in Finder".into();
+                                }
+                                Err(e) => self.status = e,
+                            }
+                        }
+                        if ui.button("Later").clicked() {
+                            close = true;
+                        }
+                    });
+                } else if downloading {
+                    if let Some((done, total)) = progress {
+                        if total > 0 {
+                            let fraction = (done as f32 / total as f32).clamp(0.0, 1.0);
+                            ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                            ui.label(format!(
+                                "Downloading {:.1} MB of {:.1} MB",
+                                done as f64 / 1_048_576.0,
+                                total as f64 / 1_048_576.0
+                            ));
+                        } else {
+                            ui.spinner();
+                            ui.label(format!(
+                                "Downloading {:.1} MB",
+                                done as f64 / 1_048_576.0
+                            ));
+                        }
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Preparing download…");
+                        });
                     }
-                });
+                } else {
+                    ui.horizontal(|ui| {
+                        if ui.button("Download Update").clicked() {
+                            self.update_download_rx = Some(crate::update::download(r.clone(), ctx.clone()));
+                            self.update_download_progress = None;
+                            self.update_downloaded = None;
+                        }
+                        if ui.button("Later").clicked() {
+                            close = true;
+                        }
+                    });
+                }
             });
         if !open || close {
             self.update_found = None;
