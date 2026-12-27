@@ -140,6 +140,8 @@ pub struct App {
     projector_geom_frames: u8,
     displays: Vec<crate::displays::Display>,
     textures: HashMap<String, Option<TextureHandle>>,
+    glass_enabled: bool,
+    glass_dark: bool,
     status: String,
     settings_open: bool,
     settings_tab: u8,
@@ -300,15 +302,16 @@ impl App {
         let fonts = fonts::install(&cc.egui_ctx);
         let settings = Settings::load();
         crate::theme::apply(&cc.egui_ctx, settings.dark_mode);
+        let mut glass_enabled = false;
         if let Some(rs) = cc.wgpu_render_state.as_ref() {
-            let glass_capable = rs
+            glass_enabled = rs
                 .adapter
                 .get_downlevel_capabilities()
                 .flags
                 .contains(eframe::wgpu::DownlevelFlags::VIEW_FORMATS);
-            if glass_capable {
+            if glass_enabled {
                 egui_glass::init(rs, 1);
-                egui_glass::set_backdrop(&cc.egui_ctx, rs, &glass_wallpaper());
+                egui_glass::set_backdrop(&cc.egui_ctx, rs, &glass_wallpaper(settings.dark_mode));
             }
         }
         let songs_dir = paths::songs_dir();
@@ -359,6 +362,8 @@ impl App {
             projector_geom_frames: 0,
             displays: crate::displays::list(),
             textures: HashMap::new(),
+            glass_enabled,
+            glass_dark: settings.dark_mode,
             status: String::new(),
             settings_open: false,
             settings_tab: 0,
@@ -4477,16 +4482,22 @@ impl PillSlide {
     }
 }
 
-fn glass_wallpaper() -> egui::ColorImage {
+fn glass_wallpaper(dark: bool) -> egui::ColorImage {
     let size = 256;
     let mut image = egui::ColorImage::filled([size, size], egui::Color32::WHITE);
+    let (blue, violet, peach) = if dark {
+        ([22.0, 45.0, 88.0], [55.0, 35.0, 100.0], [95.0, 50.0, 75.0])
+    } else {
+        (
+            [112.0, 166.0, 245.0],
+            [178.0, 132.0, 238.0],
+            [242.0, 181.0, 154.0],
+        )
+    };
     for y in 0..size {
         for x in 0..size {
             let fx = x as f32 / (size - 1) as f32;
             let fy = y as f32 / (size - 1) as f32;
-            let blue = [112.0, 166.0, 245.0];
-            let violet = [178.0, 132.0, 238.0];
-            let peach = [242.0, 181.0, 154.0];
             let ab = (fx * 0.65 + fy * 0.35).clamp(0.0, 1.0);
             let warm = (((fx - 0.78).powi(2) + (fy - 0.22).powi(2)).sqrt() * 1.7).clamp(0.0, 1.0);
             let mut rgb = [0u8; 3];
@@ -4502,51 +4513,6 @@ fn glass_wallpaper() -> egui::ColorImage {
 
 fn glass_ready(ui: &Ui) -> bool {
     egui_glass::backdrop_size(ui.ctx()).is_some()
-}
-
-fn fallback_panel_fill(ui: &Ui, rect: egui::Rect, radius: f32) {
-    let fill = if ui.visuals().dark_mode {
-        egui::Color32::from_rgb(24, 26, 31)
-    } else {
-        egui::Color32::from_rgb(244, 246, 249)
-    };
-    ui.painter().rect_filled(rect, radius, fill);
-}
-
-fn paint_glass_panel(ui: &Ui) {
-    let rect = ui.max_rect().shrink(2.0);
-    if !glass_ready(ui) {
-        fallback_panel_fill(ui, rect, 12.0);
-        return;
-    }
-    let dark = ui.visuals().dark_mode;
-    let mut style = if dark {
-        egui_glass::GlassStyle::panel_dark()
-    } else {
-        egui_glass::GlassStyle::panel()
-    };
-    style.corner_radius = 12.0;
-    style.corner_smoothing = 0.55;
-    style.blur = 24.0;
-    style.shadow_radius = 8.0;
-    egui_glass::paint_glass(ui, rect, &style);
-}
-
-fn paint_glass_bar(ui: &Ui) {
-    let rect = ui.max_rect().shrink(1.0);
-    if !glass_ready(ui) {
-        fallback_panel_fill(ui, rect, 10.0);
-        return;
-    }
-    let dark = ui.visuals().dark_mode;
-    let mut style = egui_glass::GlassStyle::regular().with_corner_radius(10.0);
-    style.blur = 18.0;
-    style.shadow_radius = 8.0;
-    if dark {
-        style.tint = egui::Color32::from_white_alpha(24);
-        style.brightness = 0.72;
-    }
-    egui_glass::paint_glass(ui, rect, &style);
 }
 
 /// Rounded tab buttons like the Qt app's tab bars (black when selected).
@@ -4576,13 +4542,22 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
         egui::Sense::hover(),
     );
     if glass_ready(ui) {
+        egui_glass::show_backdrop_mapped(ui, track, track, ui.visuals().panel_fill);
+        // The backdrop texture is only input to the shader; hide its rectangular
+        // source image so the capsule edge is the only visible shape.
+        ui.painter()
+            .rect_filled(track, 0.0, ui.visuals().panel_fill);
         let mut track_style = egui_glass::GlassStyle::clear().capsule();
-        track_style.blur = 12.0;
+        track_style.blur = 7.0;
+        track_style.edge_width = 18.0;
         track_style.tint = if dark {
-            Color32::from_white_alpha(18)
+            Color32::from_black_alpha(18)
         } else {
-            Color32::from_white_alpha(34)
+            Color32::from_white_alpha(36)
         };
+        if dark {
+            track_style.brightness = 0.92;
+        }
         egui_glass::paint_glass(ui, track, &track_style);
     } else {
         ui.painter().rect_filled(
@@ -5119,97 +5094,76 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.web_rect = None;
         self.capture(&ctx, frame);
-        egui_glass::show_backdrop(ui, ui.max_rect());
-        egui::Panel::top("menu")
-            .frame(egui::Frame::NONE)
-            .show(ui, |ui| {
-                paint_glass_bar(ui);
-                self.menu_bar(ui);
-            });
-        egui::Panel::bottom("status")
-            .frame(egui::Frame::NONE)
-            .show(ui, |ui| {
-                paint_glass_bar(ui);
-                ui.horizontal(|ui| {
-                    ui.label(&self.status);
-                    rtl_row(ui, |ui| {
-                        let live = match &self.source {
-                            Source::None => "—".to_string(),
-                            Source::Bible {
-                                book,
-                                chapter,
-                                start,
-                                ..
-                            } => format!("{book} {chapter}:{start}"),
-                            Source::Song { title, section } => format!("{title} #{}", section + 1),
-                            Source::Slide { path, index } => {
-                                format!("{} slide {}", crate::ppt::name_of(path), index + 1)
-                            }
-                        };
-                        ui.label(format!("Live: {live}"));
-                    });
+        if self.glass_enabled
+            && self.glass_dark != self.settings.dark_mode
+            && let Some(rs) = frame.wgpu_render_state()
+        {
+            egui_glass::set_backdrop(&ctx, rs, &glass_wallpaper(self.settings.dark_mode));
+            self.glass_dark = self.settings.dark_mode;
+        }
+        egui::Panel::top("menu").show(ui, |ui| self.menu_bar(ui));
+        egui::Panel::bottom("status").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(&self.status);
+                rtl_row(ui, |ui| {
+                    let live = match &self.source {
+                        Source::None => "—".to_string(),
+                        Source::Bible {
+                            book,
+                            chapter,
+                            start,
+                            ..
+                        } => format!("{book} {chapter}:{start}"),
+                        Source::Song { title, section } => format!("{title} #{}", section + 1),
+                        Source::Slide { path, index } => {
+                            format!("{} slide {}", crate::ppt::name_of(path), index + 1)
+                        }
+                    };
+                    ui.label(format!("Live: {live}"));
                 });
             });
+        });
         let upper_h = ui.available_height() * 0.6;
         egui::Panel::top("main_upper")
-            .frame(egui::Frame::NONE)
             .resizable(true)
             .default_size(upper_h)
             .min_size(220.0)
             .show(ui, |ui| {
                 let w = ui.available_width();
                 egui::Panel::right("main_playlist")
-                    .frame(egui::Frame::NONE)
                     .resizable(true)
                     .default_size(w / 3.0)
                     .min_size(240.0)
-                    .show(ui, |ui| {
-                        paint_glass_panel(ui);
-                        self.playlist_panel(ui);
-                    });
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE)
-                    .show(ui, |ui| {
-                        paint_glass_panel(ui);
-                        pill_tabs(
-                            ui,
-                            &mut self.tab,
-                            &[
-                                (Tab::Bible, "Bible"),
-                                (Tab::Songs, "Songs"),
-                                (Tab::Media, "Media"),
-                                (Tab::PowerPoint, "PowerPoint"),
-                            ],
-                        );
-                        ui.add_space(2.0);
-                        match self.tab {
-                            Tab::Bible => self.bible_tab(ui),
-                            Tab::Songs => self.songs_tab(ui),
-                            Tab::Media => self.media_tab(ui),
-                            Tab::PowerPoint => self.ppt_tab(ui),
-                        }
-                    });
+                    .show(ui, |ui| self.playlist_panel(ui));
+                egui::CentralPanel::default().show(ui, |ui| {
+                    pill_tabs(
+                        ui,
+                        &mut self.tab,
+                        &[
+                            (Tab::Bible, "Bible"),
+                            (Tab::Songs, "Songs"),
+                            (Tab::Media, "Media"),
+                            (Tab::PowerPoint, "PowerPoint"),
+                        ],
+                    );
+                    ui.add_space(2.0);
+                    match self.tab {
+                        Tab::Bible => self.bible_tab(ui),
+                        Tab::Songs => self.songs_tab(ui),
+                        Tab::Media => self.media_tab(ui),
+                        Tab::PowerPoint => self.ppt_tab(ui),
+                    }
+                });
             });
-        egui::CentralPanel::default()
-            .frame(egui::Frame::NONE)
-            .show(ui, |ui| {
-                let w = ui.available_width();
-                egui::Panel::left("main_preview")
-                    .frame(egui::Frame::NONE)
-                    .resizable(true)
-                    .default_size(w / 2.0)
-                    .min_size(300.0)
-                    .show(ui, |ui| {
-                        paint_glass_panel(ui);
-                        self.preview_panel(ui);
-                    });
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE)
-                    .show(ui, |ui| {
-                        paint_glass_panel(ui);
-                        self.side_panel(ui);
-                    });
-            });
+        egui::CentralPanel::default().show(ui, |ui| {
+            let w = ui.available_width();
+            egui::Panel::left("main_preview")
+                .resizable(true)
+                .default_size(w / 2.0)
+                .min_size(300.0)
+                .show(ui, |ui| self.preview_panel(ui));
+            egui::CentralPanel::default().show(ui, |ui| self.side_panel(ui));
+        });
         self.update_webviews(&ctx, frame);
         self.projector(&ctx);
         self.settings_window(&ctx);
