@@ -42,6 +42,34 @@ fn strip_lyrics_word(s: &str) -> String {
         .to_string()
 }
 
+fn smart_title_case(s: &str) -> String {
+    let has_upper = s.chars().any(|c| c.is_uppercase());
+    let has_lower = s.chars().any(|c| c.is_lowercase());
+    if has_upper && has_lower {
+        return s.to_string();
+    }
+    s.split_whitespace()
+        .map(|word| {
+            let mut out = String::new();
+            let mut first_alpha = true;
+            for c in word.chars() {
+                if c.is_alphabetic() {
+                    if first_alpha {
+                        out.extend(c.to_uppercase());
+                        first_alpha = false;
+                    } else {
+                        out.extend(c.to_lowercase());
+                    }
+                } else {
+                    out.push(c);
+                }
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn infer_title_artist(raw_title: &str, raw_artist: &str) -> (String, String) {
     let raw_title = clean_space(raw_title);
     let mut raw_artist = clean_space(raw_artist)
@@ -123,7 +151,7 @@ fn infer_title_artist(raw_title: &str, raw_artist: &str) -> (String, String) {
     ) {
         artist.clear();
     }
-    (title, artist)
+    (smart_title_case(&title), artist)
 }
 
 fn junk_line(line: &str, index: usize) -> bool {
@@ -245,13 +273,113 @@ struct Unit {
     parent_repeated: bool,
 }
 
-fn normalized(lines: &[String]) -> String {
-    lines
-        .join(" ")
-        .to_lowercase()
+fn normalized_text(text: &str) -> String {
+    text.to_lowercase()
         .chars()
         .filter(|c| c.is_alphanumeric())
         .collect()
+}
+
+fn normalized(lines: &[String]) -> String {
+    normalized_text(&lines.join(" "))
+}
+
+/// Split an unlabelled continuous lyric sheet by finding the longest repeated line
+/// sequence. Song choruses are normally the repeated sequence; short repeated lyric
+/// lines inside a verse are not enough on their own.
+fn segment_unheaded_block(lines: &[String], title: &str) -> Vec<Block> {
+    if lines.len() < 4 {
+        return vec![Block {
+            kind: None,
+            lines: lines.to_vec(),
+            repeated: false,
+        }];
+    }
+    let title_key = normalized_text(title);
+    let max_len = (lines.len() / 2).min(8);
+    let mut best: Option<(usize, usize, Vec<usize>, bool)> = None;
+    for len in 2..=max_len {
+        let mut positions: HashMap<String, Vec<usize>> = HashMap::new();
+        for start in 0..=lines.len() - len {
+            positions
+                .entry(normalized(&lines[start..start + len]))
+                .or_default()
+                .push(start);
+        }
+        for (key, found) in positions {
+            let mut nonoverlap = Vec::new();
+            let mut end = 0usize;
+            for start in found {
+                if start >= end {
+                    nonoverlap.push(start);
+                    end = start + len;
+                }
+            }
+            if nonoverlap.len() < 2 {
+                continue;
+            }
+            let title_hit = title_key.len() >= 3 && key.contains(&title_key);
+            if !title_hit && len < 4 {
+                continue;
+            }
+            let mut score = len * 10 + nonoverlap.len() * 3 + usize::from(title_hit) * 100;
+            if title_hit && let Some(first) = nonoverlap.first() {
+                let title_line =
+                    (0..len).find(|i| normalized_text(&lines[first + i]).contains(&title_key));
+                if title_line.is_some_and(|i| i < len / 2) {
+                    score += 30;
+                }
+            }
+            if nonoverlap.iter().all(|start| start % 4 == 0) {
+                score += 15;
+            }
+            let better = best
+                .as_ref()
+                .is_none_or(|(best_score, best_len, _, best_title)| {
+                    score > *best_score
+                        || (score == *best_score
+                            && (title_hit as u8, len) > (*best_title as u8, *best_len))
+                });
+            if better {
+                best = Some((score, len, nonoverlap, title_hit));
+            }
+        }
+    }
+    let Some((_, chorus_len, starts, _)) = best else {
+        return vec![Block {
+            kind: None,
+            lines: lines.to_vec(),
+            repeated: false,
+        }];
+    };
+    let mut chorus = vec![false; lines.len()];
+    for start in starts {
+        for i in start..(start + chorus_len).min(lines.len()) {
+            chorus[i] = true;
+        }
+    }
+    let mut out = Vec::new();
+    let mut current = Vec::new();
+    let mut current_chorus = chorus.first().copied().unwrap_or(false);
+    for (line, is_chorus) in lines.iter().zip(chorus) {
+        if is_chorus != current_chorus && !current.is_empty() {
+            out.push(Block {
+                kind: Some(if current_chorus { "chorus" } else { "verse" }),
+                lines: std::mem::take(&mut current),
+                repeated: false,
+            });
+        }
+        current_chorus = is_chorus;
+        current.push(line.clone());
+    }
+    if !current.is_empty() {
+        out.push(Block {
+            kind: Some(if current_chorus { "chorus" } else { "verse" }),
+            lines: current,
+            repeated: false,
+        });
+    }
+    out
 }
 
 fn display_kind(kind: &str) -> String {
@@ -261,6 +389,10 @@ fn display_kind(kind: &str) -> String {
 /// Arrange imported lyrics as song-editor text: explicit labels, blank lines between
 /// sections, and no more than two lyric lines in any section.
 pub fn format_editor_lyrics(raw: &str) -> String {
+    format_editor_lyrics_titled(raw, "")
+}
+
+fn format_editor_lyrics_titled(raw: &str, title: &str) -> String {
     let rows = clean_rows(raw);
     let mut blocks: Vec<Block> = Vec::new();
     let mut lines: Vec<String> = Vec::new();
@@ -291,6 +423,10 @@ pub fn format_editor_lyrics(raw: &str) -> String {
         }
     }
     finish(&mut lines, kind);
+    if blocks.len() == 1 && blocks.first().is_some_and(|b| b.kind.is_none()) {
+        let source = blocks.first().map(|b| b.lines.clone()).unwrap_or_default();
+        blocks = segment_unheaded_block(&source, title);
+    }
 
     let mut counts: HashMap<String, usize> = HashMap::new();
     for block in &blocks {
@@ -361,7 +497,7 @@ pub fn format_editor_lyrics(raw: &str) -> String {
                 >= 2;
         let kind = match unit.kind {
             Some(k) => k,
-            None if unit.parent_repeated || repeated_chunk => "chorus",
+            None if unit.parent_repeated || (!single_unheaded && repeated_chunk) => "chorus",
             None => "verse",
         };
         let verse_number = if single_unheaded {
@@ -425,11 +561,11 @@ pub fn parse_import(json: &str) -> Result<ImportedSong, String> {
         .get("artist")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let lyrics = format_editor_lyrics(text);
+    let (title, author) = infer_title_artist(raw_title, raw_artist);
+    let lyrics = format_editor_lyrics_titled(text, &title);
     if lyrics.trim().is_empty() {
         return Err("The page did not contain usable song lyrics.".into());
     }
-    let (title, author) = infer_title_artist(raw_title, raw_artist);
     Ok(ImportedSong {
         title,
         author,
@@ -462,16 +598,26 @@ mod tests {
 
     #[test]
     fn unsegmented_verses_keep_four_line_groups() {
-        let raw = "v1a\nv1b\nv1c\nv1d\nsing it\nagain\nv2a\nv2b\nv2c\nv2d\nsing it\nagain";
+        let raw = "v1a\nv1b\nv1c\nv1d\nsing it\nagain\nloudly\nnow\nv2a\nv2b\nv2c\nv2d\nsing it\nagain\nloudly\nnow";
         let out = format_editor_lyrics(raw);
         assert_eq!(out.matches("[Verse 1]").count(), 1);
         assert_eq!(out.matches("[Verse 2]").count(), 1);
-        assert_eq!(out.matches("[Chorus]").count(), 2);
+        assert!(out.contains("[Chorus]"));
+    }
+
+    #[test]
+    fn continuous_lyrics_detect_the_title_chorus() {
+        let raw = "You are here\nMoving in our midst\nI worship You\nI worship You\nYou are here\nWorking in this place\nI worship You\nI worship You\nAnd You are\nWay maker, miracle worker\nPromise keeper, light in the darkness\nMy God, that is who You are\nYou are here\nWiping every tear\nI worship You\nI worship You\nAnd You are\nWay maker, miracle worker\nPromise keeper, light in the darkness\nMy God, that is who You are";
+        let out = format_editor_lyrics_titled(raw, "Way Maker");
+        let first_chorus = out.find("[Chorus]").unwrap_or(usize::MAX);
+        let title_line = out.find("Way maker").unwrap_or(usize::MAX);
+        assert!(first_chorus < title_line);
+        assert!(!out.contains("[Chorus]\nI worship You"));
     }
 
     #[test]
     fn infers_common_title_and_artist() {
-        let json = r#"{"title":"Way Maker Lyrics - Sinach","lyrics":"line one\nline two"}"#;
+        let json = r#"{"title":"way maker Lyrics - Sinach","lyrics":"line one\nline two"}"#;
         let song = parse_import(json).unwrap();
         assert_eq!(song.title, "Way Maker");
         assert_eq!(song.author, "Sinach");

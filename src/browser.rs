@@ -217,6 +217,15 @@ try{
   var artist=firstText(document.querySelectorAll('[data-attrid=subtitle]'),2,90);
   if(!artist)artist=firstText(document.querySelectorAll('[rel=author],[itemprop=author],[itemprop=byArtist],.artist,[class*=artist],[class*=Artist]'),2,90);
   if(!artist){
+    var bodyLines=cleanText(document.body?(document.body.innerText||document.body.textContent):'').split('\n');
+    for(var bi=0;bi<bodyLines.length-1;bi++){
+      if(bodyLines[bi].trim().toLowerCase()==='artist'){
+        var candidate=bodyLines[bi+1].trim();
+        if(candidate.length>=2&&candidate.length<=90){artist=candidate;break;}
+      }
+    }
+  }
+  if(!artist){
     var crumbs=document.querySelectorAll('.breadcrumb a,[class*=breadcrumb] a');
     for(var j=0;j<crumbs.length;j++){
       var c=cleanText(crumbs[j].innerText||crumbs[j].textContent).trim();
