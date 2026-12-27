@@ -343,6 +343,7 @@ pub fn format_editor_lyrics(raw: &str) -> String {
     let mut out = String::new();
     let mut last_marker = String::new();
     let mut single_verse = 0usize;
+    let mut single_verse_lines = 0usize;
     for unit in units {
         let repeated_chunk = unit.lines.len() >= 2
             && chunk_counts
@@ -356,8 +357,17 @@ pub fn format_editor_lyrics(raw: &str) -> String {
             None => "verse",
         };
         let verse_number = if single_unheaded {
-            single_verse += usize::from(kind == "verse");
-            single_verse.max(1)
+            if kind == "verse" {
+                if single_verse_lines == 0 || single_verse_lines >= 4 {
+                    single_verse += 1;
+                    single_verse_lines = 0;
+                }
+                single_verse_lines += unit.lines.len();
+                single_verse
+            } else {
+                single_verse_lines = 0;
+                single_verse.max(1)
+            }
         } else {
             verse_numbers.get(&unit.block).copied().unwrap_or(1)
         };
@@ -440,6 +450,15 @@ mod tests {
         assert!(out.contains("[Chorus]"));
         assert!(out.contains("[Verse 1]"));
         assert!(out.contains("[Verse 2]"));
+    }
+
+    #[test]
+    fn unsegmented_verses_keep_four_line_groups() {
+        let raw = "v1a\nv1b\nv1c\nv1d\nsing it\nagain\nv2a\nv2b\nv2c\nv2d\nsing it\nagain";
+        let out = format_editor_lyrics(raw);
+        assert_eq!(out.matches("[Verse 1]").count(), 1);
+        assert_eq!(out.matches("[Verse 2]").count(), 1);
+        assert_eq!(out.matches("[Chorus]").count(), 2);
     }
 
     #[test]
