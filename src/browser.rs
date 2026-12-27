@@ -117,6 +117,18 @@ try{
     var s=window.getComputedStyle(el);
     return s && s.display!=='none' && s.visibility!=='hidden' && Number(s.opacity||1)>0.05;
   }
+  function rawText(el){
+    if(visible(el))return el.innerText||el.textContent;
+    var html=(el.innerHTML||'')
+      .replace(/<script[\s\S]*?<\/script>/gi,'')
+      .replace(/<style[\s\S]*?<\/style>/gi,'')
+      .replace(/<br\s*\/?>/gi,'\n')
+      .replace(/<(p|div|li|tr|h[1-6])[^>]*>/gi,'\n')
+      .replace(/<\/(p|div|li|tr|h[1-6])>/gi,'\n');
+    var tmp=document.createElement('div');
+    tmp.innerHTML=html;
+    return tmp.textContent||'';
+  }
   function cleanText(s){
     s=String(s||'').replace(/\r/g,'').replace(/\u00a0/g,' ');
     var raw=s.split('\n'), out=[], blank=false;
@@ -137,22 +149,38 @@ try{
   var host=(location.hostname||'').toLowerCase(), lyrics='';
   var googleParts=[];
   document.querySelectorAll('[data-lyricid]').forEach(function(el){
-    if(visible(el)){var t=cleanText(el.innerText||el.textContent);if(t)googleParts.push(t);}
+    var t=cleanText(rawText(el));
+    if(t&&googleParts.indexOf(t)<0)googleParts.push(t);
   });
   if(googleParts.length)lyrics=googleParts.join('\n\n');
   if(!lyrics&&host.indexOf('genius.com')>=0){
     var parts=[];
     document.querySelectorAll('[data-lyrics-container]').forEach(function(el){
-      if(visible(el)){var t=cleanText(el.innerText||el.textContent);if(t)parts.push(t);}
+      if(visible(el)){var t=cleanText(rawText(el));if(t)parts.push(t);}
     });
     if(parts.length)lyrics=parts.join('\n\n');
+  }
+  if(!lyrics){
+    var siteSelector='';
+    if(host.indexOf('azlyrics.com')>=0)siteSelector='.col-xs-12.col-lg-8.text-center div:not([class]):not([id])';
+    else if(host.indexOf('songlyrics.com')>=0)siteSelector='#songLyricsDiv';
+    else if(host.indexOf('lyrics.com')>=0)siteSelector='#lyric-body-text';
+    else if(host.indexOf('letras.com')>=0)siteSelector='.cnt-letra';
+    if(siteSelector){
+      var siteBest='';
+      document.querySelectorAll(siteSelector).forEach(function(el){
+        var t=cleanText(rawText(el));
+        if(t.length>siteBest.length)siteBest=t;
+      });
+      lyrics=siteBest;
+    }
   }
   if(!lyrics){
     var selectors='[class*=lyric],[id*=lyric],[class*=Lyric],[id*=Lyric],[data-testid*=lyric],[data-lyrics],article,main,.entry-content,.post-content,.song-body';
     var best='',bestScore=0;
     document.querySelectorAll(selectors).forEach(function(el){
       if(!visible(el))return;
-      var text=cleanText(el.innerText||el.textContent);
+      var text=cleanText(rawText(el));
       var lines=lineCount(text), chars=text.length;
       if(lines<4||chars<120||chars>18000)return;
       var links=el.querySelectorAll('a').length;

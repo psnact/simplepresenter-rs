@@ -117,6 +117,12 @@ fn infer_title_artist(raw_title: &str, raw_artist: &str) -> (String, String) {
     if title.is_empty() {
         title = "Untitled Song".into();
     }
+    if matches!(
+        artist.to_lowercase().as_str(),
+        "google search" | "google" | "genius" | "azlyrics" | "musixmatch" | "youtube"
+    ) {
+        artist.clear();
+    }
     (title, artist)
 }
 
