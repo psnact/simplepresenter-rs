@@ -1,16 +1,16 @@
 [package]
 build = "build.rs"
 name = "simplepresenter"
-version = "2.0.2"
+version = "2.0.3"
 edition = "2024"
 license = "MIT"
 description = "SimplePresenter: Bible and lyrics projection for Cell Group Bible Study and Fellowships"
 
 [dependencies]
 ureq = "3"
-eframe = { version = "0.36", default-features = false, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11"] }
-egui = "0.36"
-egui_extras = { version = "0.36", default-features = false }
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "wgpu", "accesskit", "wayland", "x11"] }
+egui = "0.37"
+egui_extras = { version = "0.37", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 rfd = "0.17"
 serde = { version = "1", features = ["derive"] }
@@ -30,6 +30,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 fontdb = "0.18"
 ttf-parser = "0.25"
+egui_glass = "0.2.0"
 
 [profile.dev.package."*"]
 opt-level = 2
