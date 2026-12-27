@@ -1145,7 +1145,7 @@ impl App {
             if ui.button("▶").on_hover_text("Forward").clicked() {
                 pane.script("history.forward()");
             }
-            if ui.button("⟳").on_hover_text("Reload").clicked() {
+            if circular_reload_button(ui).on_hover_text("Reload").clicked() {
                 pane.script("location.reload()");
             }
             if youtube {
@@ -4866,7 +4866,66 @@ fn media_item_path(it: &Item) -> &str {
         .unwrap_or(&it.reference)
 }
 
-/// Whether a playlist media item is a video (for its icon), from its stored path.
+/// Compact rounded reload button with a vector circular-arrow icon.
+fn circular_reload_button(ui: &mut Ui) -> egui::Response {
+    use egui::{CornerRadius, Pos2, Shape, Stroke, StrokeKind, Vec2};
+
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(34.0, 24.0), egui::Sense::click());
+    let p = ui.painter_at(rect);
+    let hovered = response.hovered();
+    let fill = if hovered {
+        Color32::from_gray(62)
+    } else {
+        Color32::from_gray(42)
+    };
+    let outline = if hovered {
+        Color32::from_gray(105)
+    } else {
+        Color32::from_gray(72)
+    };
+    p.rect_filled(rect, CornerRadius::same(12), fill);
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(12),
+        Stroke::new(1.0, outline),
+        StrokeKind::Inside,
+    );
+
+    let center = rect.center();
+    let radius = 6.2;
+    let start = -115.0_f32.to_radians();
+    let end = 155.0_f32.to_radians();
+    let steps = 30;
+    let icon_color = if hovered {
+        Color32::WHITE
+    } else {
+        Color32::from_gray(225)
+    };
+    let stroke = Stroke::new(1.6, icon_color);
+    let mut points = Vec::new();
+    for i in 0..=steps {
+        let t = start + (end - start) * i as f32 / steps as f32;
+        points.push(Pos2::new(
+            center.x + radius * t.cos(),
+            center.y + radius * t.sin(),
+        ));
+    }
+    for pair in points.windows(2) {
+        p.line_segment([pair[0], pair[1]], stroke);
+    }
+    let end_point = *points.last().unwrap();
+    let tangent = Vec2::new(-end.sin(), end.cos()).normalized();
+    let normal = Vec2::new(-tangent.y, tangent.x);
+    let tip = end_point + tangent * 4.2;
+    let base = end_point - tangent * 0.7;
+    p.add(Shape::convex_polygon(
+        vec![tip, base + normal * 3.0, base - normal * 3.0],
+        icon_color,
+        Stroke::NONE,
+    ));
+    response
+}
+
 fn media_item_is_video(it: &Item) -> bool {
     matches!(
         media::kind_of(std::path::Path::new(media_item_path(it))),
