@@ -148,6 +148,8 @@ fn junk_line(line: &str, index: usize) -> bool {
     }
     low.starts_with("writer(s):")
         || low.starts_with("writers:")
+        || low.starts_with("source:")
+        || low.starts_with("report a problem")
         || low.starts_with("all lyrics are property")
         || low.starts_with("lyrics licensed")
         || low.starts_with("powered by")
