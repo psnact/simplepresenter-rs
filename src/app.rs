@@ -4486,12 +4486,12 @@ fn glass_wallpaper(dark: bool) -> egui::ColorImage {
     let size = 256;
     let mut image = egui::ColorImage::filled([size, size], egui::Color32::WHITE);
     let (blue, violet, peach) = if dark {
-        ([22.0, 45.0, 88.0], [55.0, 35.0, 100.0], [95.0, 50.0, 75.0])
+        ([30.0, 34.0, 43.0], [40.0, 44.0, 56.0], [48.0, 51.0, 62.0])
     } else {
         (
-            [112.0, 166.0, 245.0],
-            [178.0, 132.0, 238.0],
-            [242.0, 181.0, 154.0],
+            [229.0, 233.0, 241.0],
+            [241.0, 244.0, 249.0],
+            [250.0, 250.0, 252.0],
         )
     };
     for y in 0..size {
@@ -4656,9 +4656,9 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
     let selected_down = responses[sel_idx].is_pointer_button_down_on();
     let highlight_radius = highlight.height() / 2.0;
     let glass_alpha = if selected_down {
-        if dark { 28 } else { 18 }
+        if dark { 14 } else { 18 }
     } else if dark {
-        42
+        20
     } else {
         26
     };
@@ -4670,14 +4670,14 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
     ui.painter().rect_filled(
         highlight.translate(egui::vec2(0.0, 1.0)),
         highlight_radius,
-        Color32::from_black_alpha(if dark { 52 } else { 24 }),
+        Color32::from_black_alpha(if dark { 26 } else { 24 }),
     );
     ui.painter()
         .rect_filled(highlight, highlight_radius, highlight_fill);
     ui.painter().rect_filled(
         highlight.shrink2(egui::vec2(1.0, highlight.height() * 0.52)),
         highlight_radius * 0.72,
-        Color32::from_white_alpha(if dark { 52 } else { 90 }),
+        Color32::from_white_alpha(if dark { 28 } else { 90 }),
     );
     ui.painter().line_segment(
         [
@@ -4698,7 +4698,7 @@ fn pill_tabs<T: PartialEq + Copy>(ui: &mut Ui, current: &mut T, items: &[(T, &st
     ui.painter().rect_stroke(
         highlight,
         highlight_radius,
-        egui::Stroke::new(1.0, Color32::from_white_alpha(if dark { 92 } else { 110 })),
+        egui::Stroke::new(1.0, Color32::from_white_alpha(if dark { 64 } else { 110 })),
         egui::StrokeKind::Inside,
     );
 
