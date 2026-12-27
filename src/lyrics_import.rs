@@ -44,12 +44,15 @@ fn strip_lyrics_word(s: &str) -> String {
 
 fn infer_title_artist(raw_title: &str, raw_artist: &str) -> (String, String) {
     let raw_title = clean_space(raw_title);
-    let raw_artist = clean_space(raw_artist)
+    let mut raw_artist = clean_space(raw_artist)
         .trim_start_matches(|c: char| c == '-' || c == '|')
         .trim()
-        .trim_start_matches("by ")
-        .trim()
         .to_string();
+    for prefix in ["by ", "artist: ", "artist "] {
+        if raw_artist.to_lowercase().starts_with(prefix) {
+            raw_artist = raw_artist[prefix.len()..].trim().to_string();
+        }
+    }
     let mut title = String::new();
     let mut artist = raw_artist.clone();
     let s = strip_common_suffix(&raw_title).trim();

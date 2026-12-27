@@ -113,7 +113,7 @@ try{
   function visible(el){
     if(!el || !el.ownerDocument || !el.ownerDocument.documentElement.contains(el)) return false;
     var r=el.getBoundingClientRect();
-    if(r.width<20||r.height<20) return false;
+    if(r.width<5||r.height<5) return false;
     var s=window.getComputedStyle(el);
     return s && s.display!=='none' && s.visibility!=='hidden' && Number(s.opacity||1)>0.05;
   }
@@ -135,7 +135,12 @@ try{
     return el && el.content ? el.content.trim() : '';
   }
   var host=(location.hostname||'').toLowerCase(), lyrics='';
-  if(host.indexOf('genius.com')>=0){
+  var googleParts=[];
+  document.querySelectorAll('[data-lyricid]').forEach(function(el){
+    if(visible(el)){var t=cleanText(el.innerText||el.textContent);if(t)googleParts.push(t);}
+  });
+  if(googleParts.length)lyrics=googleParts.join('\n\n');
+  if(!lyrics&&host.indexOf('genius.com')>=0){
     var parts=[];
     document.querySelectorAll('[data-lyrics-container]').forEach(function(el){
       if(visible(el)){var t=cleanText(el.innerText||el.textContent);if(t)parts.push(t);}
@@ -175,12 +180,14 @@ try{
     }
     return '';
   }
-  var title=firstText(document.querySelectorAll('h1'),2,140);
+  var title=firstText(document.querySelectorAll('h2[data-attrid=title],[data-attrid=title]'),2,140);
+  if(!title)title=firstText(document.querySelectorAll('h1'),2,140);
   var og=meta('og:title')||meta('twitter:title');
   if(!title||title.length>90)title=og||document.title||'';
   else if(og && og.toLowerCase().indexOf(title.toLowerCase().replace(/ lyrics$/,''))>=0)title=og;
   if(!title)title=document.title||'';
-  var artist=firstText(document.querySelectorAll('[rel=author],[itemprop=author],[itemprop=byArtist],.artist,[class*=artist],[class*=Artist]'),2,90);
+  var artist=firstText(document.querySelectorAll('[data-attrid=subtitle]'),2,90);
+  if(!artist)artist=firstText(document.querySelectorAll('[rel=author],[itemprop=author],[itemprop=byArtist],.artist,[class*=artist],[class*=Artist]'),2,90);
   if(!artist){
     var crumbs=document.querySelectorAll('.breadcrumb a,[class*=breadcrumb] a');
     for(var j=0;j<crumbs.length;j++){
