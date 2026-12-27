@@ -1,0 +1,449 @@
+//! Importing lyrics captured from the built-in Google browser tab.
+
+use std::collections::HashMap;
+
+use serde_json::Value;
+
+pub struct ImportedSong {
+    pub title: String,
+    pub author: String,
+    pub lyrics: String,
+}
+
+fn clean_space(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn strip_common_suffix(s: &str) -> &str {
+    let mut out = s.trim();
+    for sep in [" | ", " – ", " — "] {
+        if let Some((head, _)) = out.split_once(sep) {
+            out = head.trim();
+        }
+    }
+    out
+}
+
+fn strip_lyrics_word(s: &str) -> String {
+    let mut out = strip_common_suffix(s).trim().to_string();
+    for prefix in ["lyrics:", "song lyrics:"] {
+        if out.to_lowercase().starts_with(prefix) {
+            out = out[prefix.len()..].trim().to_string();
+        }
+    }
+    for suffix in [" lyrics", " song lyrics", " lyric video"] {
+        if out.to_lowercase().ends_with(suffix) {
+            let keep = out.len() - suffix.len();
+            out = out[..keep].trim().to_string();
+        }
+    }
+    out.trim_matches(['-', '|', ':', '–', '—'])
+        .trim()
+        .to_string()
+}
+
+fn infer_title_artist(raw_title: &str, raw_artist: &str) -> (String, String) {
+    let raw_title = clean_space(raw_title);
+    let raw_artist = clean_space(raw_artist)
+        .trim_start_matches(|c: char| c == '-' || c == '|')
+        .trim()
+        .trim_start_matches("by ")
+        .trim()
+        .to_string();
+    let mut title = String::new();
+    let mut artist = raw_artist.clone();
+    let s = strip_common_suffix(&raw_title).trim();
+    let low = s.to_lowercase();
+
+    if let Some(i) = low.find(" lyrics by ") {
+        title = s[..i].trim().to_string();
+        if artist.is_empty() {
+            artist = s[i + " lyrics by ".len()..]
+                .split(['-', '|', '–', '—'])
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+        }
+    } else if let Some(i) = low.find(" by ") {
+        let before = s[..i].trim();
+        let after = s[i + 4..].trim();
+        let after_low = after.to_lowercase();
+        if after_low.ends_with(" lyrics")
+            || after_low.contains(" lyrics -")
+            || after_low.contains(" lyrics |")
+        {
+            title = strip_lyrics_word(before);
+            if artist.is_empty() {
+                artist = strip_lyrics_word(after);
+            }
+        } else if before.to_lowercase().ends_with(" lyrics") {
+            title = strip_lyrics_word(before);
+            if artist.is_empty() {
+                artist = after
+                    .split(['-', '|', '–', '—'])
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+            }
+        }
+    }
+
+    if title.is_empty() {
+        if let Some((a, b)) = s.split_once(" - ") {
+            let (a, b) = (a.trim(), b.trim());
+            let a_low = a.to_lowercase();
+            let b_low = b.to_lowercase();
+            if a_low.ends_with(" lyrics") && !b.is_empty() {
+                title = strip_lyrics_word(a);
+                if artist.is_empty() {
+                    artist = b.to_string();
+                }
+            } else if b_low.ends_with(" lyrics") || b_low.starts_with("lyrics ") {
+                title = strip_lyrics_word(b);
+                if artist.is_empty() {
+                    artist = a.to_string();
+                }
+            }
+        }
+    }
+    if title.is_empty() {
+        title = strip_lyrics_word(s);
+    }
+    if title.is_empty() {
+        title = "Untitled Song".into();
+    }
+    (title, artist)
+}
+
+fn junk_line(line: &str, index: usize) -> bool {
+    let low = line.to_lowercase();
+    let exact = [
+        "lyrics",
+        "read more",
+        "embed",
+        "cancel",
+        "advertisement",
+        "sponsored",
+        "submit corrections",
+        "you might also like",
+        "translation",
+        "translations",
+    ];
+    if exact.contains(&low.as_str()) {
+        return true;
+    }
+    if index <= 2 && low.ends_with(" lyrics") {
+        return true;
+    }
+    low.starts_with("writer(s):")
+        || low.starts_with("writers:")
+        || low.starts_with("all lyrics are property")
+        || low.starts_with("lyrics licensed")
+        || low.starts_with("powered by")
+        || low.contains("privacy policy")
+        || low.contains("terms of use")
+        || low.contains("cookie policy")
+        || low.ends_with("contributors")
+}
+
+fn clean_rows(raw: &str) -> Vec<Option<String>> {
+    let mut rows = Vec::new();
+    for (index, line) in raw.replace('\r', "").lines().enumerate() {
+        let line = clean_space(line);
+        if line.is_empty() {
+            if rows.last().is_some_and(|r: &Option<String>| r.is_some()) {
+                rows.push(None);
+            }
+            continue;
+        }
+        if junk_line(&line, index) {
+            continue;
+        }
+        rows.push(Some(line));
+    }
+    while rows.last().is_some_and(|r| r.is_none()) {
+        rows.pop();
+    }
+    rows
+}
+
+fn header_kind(line: &str) -> Option<&'static str> {
+    let t = line.trim();
+    let bracketed = t.starts_with('[') && t.ends_with(']');
+    let colon = t.ends_with(':');
+    let inner = t
+        .trim_start_matches(['[', '('])
+        .trim_end_matches([']', ')', ':'])
+        .trim();
+    if inner.chars().count() > 30 && !bracketed && !colon {
+        return None;
+    }
+    let low = inner.to_lowercase().replace('_', " ").replace('-', " ");
+    let compact = clean_space(&low);
+    let words = compact.split_whitespace().count();
+    if words > 4 && !bracketed && !colon {
+        return None;
+    }
+    for (prefix, kind) in [
+        ("pre chorus", "pre-chorus"),
+        ("prechorus", "pre-chorus"),
+        ("instrumental", "instrumental"),
+        ("interlude", "interlude"),
+        ("chorus", "chorus"),
+        ("refrain", "chorus"),
+        ("hook", "chorus"),
+        ("bridge", "bridge"),
+        ("verse", "verse"),
+        ("intro", "intro"),
+        ("outro", "outro"),
+        ("ending", "ending"),
+        ("tag", "tag"),
+    ] {
+        if compact == prefix {
+            return Some(kind);
+        }
+        if let Some(rest) = compact.strip_prefix(&format!("{prefix} ")) {
+            let rest = rest.trim().trim_end_matches([':', '.']);
+            let numbered = !rest.is_empty()
+                && (rest.chars().all(|c| c.is_ascii_digit())
+                    || rest
+                        .strip_prefix("part ")
+                        .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit())));
+            if numbered {
+                return Some(kind);
+            }
+        }
+    }
+    None
+}
+
+#[derive(Clone)]
+struct Block {
+    kind: Option<&'static str>,
+    lines: Vec<String>,
+    repeated: bool,
+}
+
+#[derive(Clone)]
+struct Unit {
+    block: usize,
+    kind: Option<&'static str>,
+    lines: Vec<String>,
+    parent_repeated: bool,
+}
+
+fn normalized(lines: &[String]) -> String {
+    lines
+        .join(" ")
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+fn display_kind(kind: &str) -> String {
+    crate::songs::display_name_for_type(kind)
+}
+
+/// Arrange imported lyrics as song-editor text: explicit labels, blank lines between
+/// sections, and no more than two lyric lines in any section.
+pub fn format_editor_lyrics(raw: &str) -> String {
+    let rows = clean_rows(raw);
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut kind: Option<&'static str> = None;
+    let mut finish = |lines: &mut Vec<String>, kind: Option<&'static str>| {
+        if !lines.is_empty() {
+            blocks.push(Block {
+                kind,
+                lines: std::mem::take(lines),
+                repeated: false,
+            });
+        }
+    };
+    for row in rows {
+        match row {
+            None => {
+                finish(&mut lines, kind);
+                kind = None;
+            }
+            Some(line) => {
+                if let Some(k) = header_kind(&line) {
+                    finish(&mut lines, kind);
+                    kind = Some(k);
+                } else {
+                    lines.push(line);
+                }
+            }
+        }
+    }
+    finish(&mut lines, kind);
+
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for block in &blocks {
+        let key = normalized(&block.lines);
+        if !key.is_empty() {
+            *counts.entry(key).or_insert(0) += 1;
+        }
+    }
+    let mut explicit_kinds: HashMap<String, &'static str> = HashMap::new();
+    for block in &blocks {
+        if let Some(kind) = block.kind {
+            explicit_kinds
+                .entry(normalized(&block.lines))
+                .or_insert(kind);
+        }
+    }
+    for block in &mut blocks {
+        let key = normalized(&block.lines);
+        block.repeated = counts.get(&key).copied().unwrap_or(0) >= 2;
+        if block.kind.is_none()
+            && block.repeated
+            && let Some(kind) = explicit_kinds.get(&key)
+        {
+            block.kind = Some(kind);
+        }
+    }
+
+    let mut units = Vec::new();
+    for (block_index, block) in blocks.iter().enumerate() {
+        for chunk in block.lines.chunks(2) {
+            units.push(Unit {
+                block: block_index,
+                kind: block.kind,
+                lines: chunk.to_vec(),
+                parent_repeated: block.repeated,
+            });
+        }
+    }
+
+    let mut chunk_counts: HashMap<String, usize> = HashMap::new();
+    for unit in &units {
+        if unit.lines.len() >= 2 {
+            *chunk_counts.entry(normalized(&unit.lines)).or_insert(0) += 1;
+        }
+    }
+
+    let single_unheaded = blocks.len() == 1 && blocks.first().is_some_and(|b| b.kind.is_none());
+    let mut verse_numbers: HashMap<usize, usize> = HashMap::new();
+    let mut verse = 0usize;
+    for (index, block) in blocks.iter().enumerate() {
+        let verse_like = block.kind.map(|k| k == "verse").unwrap_or(!block.repeated);
+        if verse_like {
+            verse += 1;
+            verse_numbers.insert(index, verse);
+        }
+    }
+
+    let mut out = String::new();
+    let mut last_marker = String::new();
+    let mut single_verse = 0usize;
+    for unit in units {
+        let repeated_chunk = unit.lines.len() >= 2
+            && chunk_counts
+                .get(&normalized(&unit.lines))
+                .copied()
+                .unwrap_or(0)
+                >= 2;
+        let kind = match unit.kind {
+            Some(k) => k,
+            None if unit.parent_repeated || repeated_chunk => "chorus",
+            None => "verse",
+        };
+        let verse_number = if single_unheaded {
+            single_verse += usize::from(kind == "verse");
+            single_verse.max(1)
+        } else {
+            verse_numbers.get(&unit.block).copied().unwrap_or(1)
+        };
+        let marker = if kind == "verse" {
+            format!("[Verse {verse_number}]")
+        } else {
+            format!("[{}]", display_kind(kind))
+        };
+        if !out.is_empty() {
+            out.push_str("\n\n");
+        }
+        if marker != last_marker {
+            out.push_str(&marker);
+            out.push('\n');
+            last_marker = marker;
+        }
+        out.push_str(&unit.lines.join("\n"));
+    }
+    out
+}
+
+/// Parse the JSON object returned by the browser extraction script.
+pub fn parse_import(json: &str) -> Result<ImportedSong, String> {
+    if json.trim().is_empty() {
+        return Err("No lyrics were found on this page.".into());
+    }
+    let value: Value =
+        serde_json::from_str(json).map_err(|e| format!("Could not read the lyrics page: {e}"))?;
+    if value.is_null() {
+        return Err("No lyrics were found on this page.".into());
+    }
+    if let Some(error) = value.get("error").and_then(Value::as_str) {
+        return Err(format!("Could not copy lyrics: {error}"));
+    }
+    let text = value
+        .get("lyrics")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if text.trim().is_empty() {
+        return Err("No lyrics were found on this page.".into());
+    }
+    let raw_title = value
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let raw_artist = value
+        .get("artist")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let lyrics = format_editor_lyrics(text);
+    if lyrics.trim().is_empty() {
+        return Err("The page did not contain usable song lyrics.".into());
+    }
+    let (title, author) = infer_title_artist(raw_title, raw_artist);
+    Ok(ImportedSong {
+        title,
+        author,
+        lyrics,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_headers_and_two_line_sections() {
+        let raw = "[Verse 1]\none\ntwo\nthree\nfour\n\n[Chorus]\nla\nla\n\none\ntwo\nthree\nfour";
+        let out = format_editor_lyrics(raw);
+        let sections = crate::songs::parse_editor_text(&out);
+        assert!(sections.iter().all(|s| s.lines.len() <= 2));
+        assert!(out.contains("[Verse 1]"));
+        assert!(out.contains("[Chorus]"));
+    }
+
+    #[test]
+    fn repeated_unlabeled_block_becomes_chorus() {
+        let raw = "verse a\nverse b\n\nsing it\nagain\n\nverse c\nverse d\n\nsing it\nagain";
+        let out = format_editor_lyrics(raw);
+        assert!(out.contains("[Chorus]"));
+        assert!(out.contains("[Verse 1]"));
+        assert!(out.contains("[Verse 2]"));
+    }
+
+    #[test]
+    fn infers_common_title_and_artist() {
+        let json = r#"{"title":"Way Maker Lyrics - Sinach","lyrics":"line one\nline two"}"#;
+        let song = parse_import(json).unwrap();
+        assert_eq!(song.title, "Way Maker");
+        assert_eq!(song.author, "Sinach");
+    }
+}

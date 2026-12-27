@@ -175,6 +175,8 @@ pub struct App {
     yt_mute_poll_at: f64,
     yt_url: String,
     google_url: String,
+    google_lyrics_tx: std::sync::mpsc::Sender<String>,
+    google_lyrics_rx: std::sync::mpsc::Receiver<String>,
     web_rect: Option<egui::Rect>,
     player_proc: Option<std::process::Child>,
     player_for: (bool, bool),
@@ -317,6 +319,7 @@ impl App {
         let songs_dir = paths::songs_dir();
         songs::seed_songs(&songs_dir);
         let bibles = bible::available_bibles();
+        let (google_lyrics_tx, google_lyrics_rx) = std::sync::mpsc::channel();
         #[cfg(target_os = "macos")]
         crate::macos_open::set_repaint_context(cc.egui_ctx.clone());
         let mut app = App {
@@ -397,6 +400,8 @@ impl App {
             player_pane: Default::default(),
             yt_url: "https://www.youtube.com".into(),
             google_url: "https://www.google.com".into(),
+            google_lyrics_tx,
+            google_lyrics_rx,
             web_rect: None,
             player_proc: None,
             player_for: (false, false),
@@ -1102,6 +1107,23 @@ impl App {
         self.player_pane.close();
     }
 
+    fn poll_google_lyrics(&mut self) {
+        while let Ok(result) = self.google_lyrics_rx.try_recv() {
+            match crate::lyrics_import::parse_import(&result) {
+                Ok(imported) => {
+                    let title = imported.title.clone();
+                    self.song_editor = Some(song_edit::SongEditor::imported(
+                        imported.title,
+                        imported.author,
+                        imported.lyrics,
+                    ));
+                    self.status = format!("Copied lyrics for \"{title}\" into Add Song");
+                }
+                Err(e) => self.status = e,
+            }
+        }
+    }
+
     fn web_tab(&mut self, ui: &mut Ui, youtube: bool) {
         if !crate::browser::SUPPORTED {
             ui.label("The built-in browser is available on Windows and macOS.");
@@ -1115,6 +1137,7 @@ impl App {
         let current = pane.url();
         let mut project = None;
         let mut add = None;
+        let mut copy_lyrics = false;
         ui.horizontal(|ui| {
             if ui.button("◀").on_hover_text("Back").clicked() {
                 pane.script("history.back()");
@@ -1151,6 +1174,12 @@ impl App {
                 {
                     add = video;
                 }
+            } else if ui
+                .button("Copy Lyrics")
+                .on_hover_text("Copy the lyrics on this page into a new song")
+                .clicked()
+            {
+                copy_lyrics = true;
             }
         });
         // Keep the tab's videos muted (the default) while the Mute button is on; the in-page
@@ -1162,6 +1191,13 @@ impl App {
                 let js = crate::browser::yt_mute_script(true);
                 pane.script(&js);
             }
+        }
+        if copy_lyrics {
+            let tx = self.google_lyrics_tx.clone();
+            pane.script_with_callback(crate::browser::LYRICS_EXTRACT_SCRIPT, move |result| {
+                let _ = tx.send(result);
+            });
+            self.status = "Reading lyrics from the page…".into();
         }
         if let Some(e) = &pane.error {
             ui.colored_label(Color32::LIGHT_RED, e);
@@ -5069,6 +5105,7 @@ impl eframe::App for App {
         }
         self.shortcuts(ctx);
         self.handle_dropped_files(ctx);
+        self.poll_google_lyrics();
         paint_drag_tooltip(ctx);
         self.media.tick(ctx);
         self.poll_deck(ctx);

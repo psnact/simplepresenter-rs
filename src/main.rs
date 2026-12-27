@@ -17,6 +17,7 @@ mod browser;
 mod canvas;
 mod displays;
 mod fonts;
+mod lyrics_import;
 #[cfg(target_os = "macos")]
 mod macos_open;
 mod media;

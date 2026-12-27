@@ -106,6 +106,93 @@ pub fn yt_mute_script(muted: bool) -> String {
     )
 }
 
+/// Extract the largest lyrics-looking block, page title and artist from the current page.
+/// The result is read by `lyrics_import` through `evaluate_script_with_callback`.
+pub const LYRICS_EXTRACT_SCRIPT: &str = r#"(function(){
+try{
+  function visible(el){
+    if(!el || !el.ownerDocument || !el.ownerDocument.documentElement.contains(el)) return false;
+    var r=el.getBoundingClientRect();
+    if(r.width<20||r.height<20) return false;
+    var s=window.getComputedStyle(el);
+    return s && s.display!=='none' && s.visibility!=='hidden' && Number(s.opacity||1)>0.05;
+  }
+  function cleanText(s){
+    s=String(s||'').replace(/\r/g,'').replace(/\u00a0/g,' ');
+    var raw=s.split('\n'), out=[], blank=false;
+    for(var i=0;i<raw.length;i++){
+      var line=raw[i].replace(/[ \t]+/g,' ').trim();
+      if(!line){
+        if(out.length&&!blank){out.push('');blank=true;}
+      }else{out.push(line);blank=false;}
+    }
+    while(out.length&&!out[out.length-1]) out.pop();
+    return out.join('\n');
+  }
+  function lineCount(s){return cleanText(s).split('\n').filter(function(x){return !!x;}).length;}
+  function meta(name){
+    var el=document.querySelector('meta[property="'+name+'"],meta[name="'+name+'"]');
+    return el && el.content ? el.content.trim() : '';
+  }
+  var host=(location.hostname||'').toLowerCase(), lyrics='';
+  if(host.indexOf('genius.com')>=0){
+    var parts=[];
+    document.querySelectorAll('[data-lyrics-container]').forEach(function(el){
+      if(visible(el)){var t=cleanText(el.innerText||el.textContent);if(t)parts.push(t);}
+    });
+    if(parts.length)lyrics=parts.join('\n\n');
+  }
+  if(!lyrics){
+    var selectors='[class*=lyric],[id*=lyric],[class*=Lyric],[id*=Lyric],[data-testid*=lyric],[data-lyrics],article,main,.entry-content,.post-content,.song-body';
+    var best='',bestScore=0;
+    document.querySelectorAll(selectors).forEach(function(el){
+      if(!visible(el))return;
+      var text=cleanText(el.innerText||el.textContent);
+      var lines=lineCount(text), chars=text.length;
+      if(lines<4||chars<120||chars>18000)return;
+      var links=el.querySelectorAll('a').length;
+      var cls=((el.className&&el.className.baseVal!==undefined?'':el.className)||'')+' '+(el.id||'');
+      cls=String(cls).toLowerCase();
+      var score=lines*10+Math.min(chars/40,120);
+      if(cls.indexOf('lyric')>=0||el.hasAttribute('data-lyrics'))score+=180;
+      if(el.tagName==='ARTICLE'||el.tagName==='MAIN')score+=60;
+      score-=links*18;
+      if(lines>130)score-=(lines-130)*8;
+      if(score>bestScore){bestScore=score;best=text;}
+    });
+    lyrics=best;
+  }
+  if(!lyrics){
+    var body=cleanText(document.body?(document.body.innerText||document.body.textContent):'');
+    var bl=lineCount(body);
+    if(bl>=8&&bl<=120&&body.length>=300)lyrics=body;
+  }
+  function firstText(nodes,min,max){
+    for(var i=0;i<nodes.length;i++){
+      if(!visible(nodes[i]))continue;
+      var t=cleanText(nodes[i].innerText||nodes[i].textContent).split('\n')[0].trim();
+      if(t.length>=min&&t.length<=max)return t;
+    }
+    return '';
+  }
+  var title=firstText(document.querySelectorAll('h1'),2,140);
+  var og=meta('og:title')||meta('twitter:title');
+  if(!title||title.length>90)title=og||document.title||'';
+  else if(og && og.toLowerCase().indexOf(title.toLowerCase().replace(/ lyrics$/,''))>=0)title=og;
+  if(!title)title=document.title||'';
+  var artist=firstText(document.querySelectorAll('[rel=author],[itemprop=author],[itemprop=byArtist],.artist,[class*=artist],[class*=Artist]'),2,90);
+  if(!artist){
+    var crumbs=document.querySelectorAll('.breadcrumb a,[class*=breadcrumb] a');
+    for(var j=0;j<crumbs.length;j++){
+      var c=cleanText(crumbs[j].innerText||crumbs[j].textContent).trim();
+      if(/ lyrics$/i.test(c)&&c.length<80){artist=c.replace(/ lyrics$/i,'');break;}
+    }
+  }
+  if(artist && /lyrics|video|photos|news|albums/i.test(artist) && !/ lyrics$/i.test(artist))artist='';
+  return {title:title,artist:artist,lyrics:lyrics};
+}catch(e){return {error:String(e)};}
+})();"#;
+
 pub const SUPPORTED: bool = cfg!(any(windows, target_os = "macos"));
 
 /// A localhost-only HTTP server that serves the YouTube player page. YouTube requires a
@@ -307,6 +394,12 @@ mod imp {
             }
         }
 
+        pub fn script_with_callback(&self, js: &str, callback: impl Fn(String) + Send + 'static) {
+            if let Some(v) = &self.view {
+                let _ = v.evaluate_script_with_callback(js, callback);
+            }
+        }
+
         pub fn close(&mut self) {
             self.view = None;
             self.loaded.clear();
@@ -333,6 +426,8 @@ mod imp {
             None
         }
         pub fn script(&self, _js: &str) {}
+        pub fn script_with_callback(&self, _js: &str, _callback: impl Fn(String) + Send + 'static) {
+        }
         pub fn set_init_script(&mut self, _js: &str) {}
         pub fn close(&mut self) {}
     }

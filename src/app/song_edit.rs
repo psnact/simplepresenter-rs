@@ -38,6 +38,15 @@ impl SongEditor {
         Self::default()
     }
 
+    pub(super) fn imported(title: String, author: String, lyrics: String) -> Self {
+        Self {
+            title,
+            author,
+            lyrics,
+            ..Default::default()
+        }
+    }
+
     pub(super) fn edit(song: &Song) -> Self {
         Self {
             old_path: Some(song.path.clone()).filter(|p| {

@@ -1,7 +1,7 @@
 ; Inno Setup script for the Rust build. Expects dist\SimplePresenter\ with SimplePresenter.exe and
 ; resources\ (the GitHub Actions workflow creates it). Build: iscc /DAppVer=2.0.0 packaging\SimplePresenter.iss
 #ifndef AppVer
-#define AppVer "2.0.3"
+#define AppVer "2.0.4"
 #endif
 
 [Setup]
