@@ -1595,7 +1595,7 @@ impl App {
 
     fn toggle_projector_fullscreen(&mut self, ctx: &egui::Context) {
         if !self.projector_open {
-            self.projector_open = true;
+            return;
         }
         self.projector_fullscreen = !self.projector_fullscreen;
         self.send_projector_fullscreen(ctx);
@@ -1669,11 +1669,19 @@ impl App {
                 if projector_response.clicked() && !self.projector_open {
                     self.projector_fullscreen = false;
                 }
-                if menu_shortcut_row(ui, "F11", |ui| ui.button("Projection Fullscreen"))
-                    .inner
-                    .clicked()
-                {
-                    self.toggle_projector_fullscreen(ui.ctx());
+                let projector_open = self.projector_open;
+                let mut fullscreen = self.projector_fullscreen;
+                let fullscreen_response = menu_shortcut_row(ui, "F11", |ui| {
+                    ui.add_enabled(
+                        projector_open,
+                        egui::Checkbox::new(&mut fullscreen, "Projection Fullscreen"),
+                    )
+                    .on_hover_text("Switch the open projection between fullscreen and windowed")
+                })
+                .inner;
+                if fullscreen_response.clicked() && projector_open {
+                    self.projector_fullscreen = fullscreen;
+                    self.send_projector_fullscreen(ui.ctx());
                 }
                 menu_shortcut_row(ui, "B", |ui| ui.checkbox(&mut self.black, "Black Screen"));
                 if menu_shortcut_row(ui, "Alt+S", |ui| ui.button("Bible Search"))
@@ -3392,7 +3400,7 @@ impl App {
 
     fn history_view(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.menu_button("Types  ⏷", |ui| {
+            ui.menu_button("Types  ▼", |ui| {
                 for (i, t) in HISTORY_TYPES.iter().enumerate() {
                     if let Some(on) = self.history_types.get_mut(i) {
                         ui.checkbox(on, *t);
